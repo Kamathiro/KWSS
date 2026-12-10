@@ -153,8 +153,8 @@ const fmtDate=d=>new Date(d+"T00:00").toLocaleDateString("en-GB",{day:"numeric",
 function toast(t){const e=$("#toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",2600)}
 
 let db,auth,tab="home",period="today",started=false,me=null,unsubs=[],sf="all",lf="all",lu="all",lv="act";
-const S={close:[],logs:[],sales:[],pay:[],stock:[],exp:[],users:[],shoes:[]},V={sales:[],pay:[],stock:[],exp:[]},pend={};
-const COL={sales:"sales",pay:"payments",stock:"stock",exp:"expenses",shoes:"shoes",close:"closings"};
+const S={adj:[],sup:[],close:[],logs:[],sales:[],pay:[],stock:[],exp:[],users:[],shoes:[]},V={sales:[],pay:[],stock:[],exp:[]},pend={};
+const COL={sales:"sales",pay:"payments",stock:"stock",exp:"expenses",shoes:"shoes",close:"closings",adj:"adjustments",sup:"supplier"};
 
 if(cfg.apiKey.startsWith("PASTE")){
   $("#login").hidden=false;$("#lerr").textContent="Setup needed: paste your Firebase config into firebase-config.js.";
@@ -180,8 +180,8 @@ if(cfg.apiKey.startsWith("PASTE")){
     },e=>deny("Cannot read your profile ("+e.code+"). The owner must publish the new Firestore rules.")));
   });
 }
-const KN={sales:"Sale",pay:"Payment",stock:"Stock",exp:"Expense",close:"Day close",shoes:"Shoe",user:"User"};
-const sm=x=>[x.shoe||x.name||x.customer||x.type||"",x.qty?"× "+x.qty:"",x.amount?KSh(x.amount):x.sell?KSh(x.sell*(x.qty||1)):"",x.customer&&x.shoe?"("+x.customer+")":""].filter(Boolean).join(" ");
+const KN={sales:"Sale",pay:"Payment",stock:"Stock",exp:"Expense",close:"Day close",adj:"Stock adjustment",sup:"Supplier",shoes:"Shoe",user:"User"};
+const sm=x=>[x.shoe||x.name||x.customer||x.supplier||x.type||"",x.qty?"× "+x.qty:"",x.amount?KSh(x.amount):x.sell?KSh(x.sell*(x.qty||1)):"",x.customer&&x.shoe?"("+x.customer+")":""].filter(Boolean).join(" ");
 const logAct=(action,kind,detail)=>{try{return addDoc(collection(db,"logs"),{ts:Date.now(),by:me.name,byEmail:me.email,role:me.role,action,kind,detail:detail||""}).catch(()=>{})}catch{}};
 const FIELDS={sales:[["date","Date","date"],["shoe","Shoe","text"],["qty","Pairs","number"],["sell","Selling price (each)","number"],["paid","Amount paid","number"],["customer","Customer","text"],["due","Pay balance by","date"]],pay:[["date","Date","date"],["customer","Customer","text"],["amount","Amount","number"]],stock:[["date","Date","date"],["shoe","Shoe","text"],["qty","Pairs","number"],["buy","Buying price","number"]],exp:[["date","Date","date"],["type","Type","text"],["amount","Amount","number"],["note","Note","text"]]};
 const add=(k,data)=>{logAct("Added",k,sm(data));return addDoc(collection(db,COL[k]),{...data,ts:Date.now(),by:me.name,byEmail:me.email}).catch(e=>toast("Could not save ("+e.code+"). Check the Firestore rules."))}
@@ -197,7 +197,7 @@ function status(){const p=Object.values(pend).some(Boolean);
 addEventListener("online",status);addEventListener("offline",status);
 function begin(){
   started=true;$("#login").hidden=true;$("#login").style.display="none";$("#app").hidden=false;
-  const ks=["sales","pay","stock","shoes"];if(can("exp"))ks.push("exp");if(can("edit"))ks.push("close");
+  const ks=["sales","pay","stock","shoes","adj"];if(can("exp"))ks.push("exp");if(can("edit"))ks.push("close","sup");
   for(const k of ks)unsubs.push(onSnapshot(collection(db,COL[k]),{includeMetadataChanges:true},sn=>{
     const all=sn.docs.map(d=>({id:d.id,...d.data()}));S[k]=all.filter(x=>!x.void);V[k]=all.filter(x=>x.void);
     pend[k]=sn.metadata.hasPendingWrites;status();if(!typing())render()},er=>toast("Cannot load data ("+er.code+"). Check the Firestore rules.")));
@@ -234,7 +234,7 @@ const teamHTML=()=>`<div class="card"><h3>Add a team member</h3><form data-form=
 
 /* ---------- derived data ---------- */
 function from(){const d=new Date();if(period==="week")d.setDate(d.getDate()-6);if(period==="month")d.setDate(1);return iso(d)}
-const LOW=3;
+const LOW=3,DISC=10,CREDIT_LIMIT=10000;
 const wa=(ph,t)=>{let n=String(ph||"").replace(/\D/g,"");if(n.startsWith("0"))n="254"+n.slice(1);else if(n.length===9)n="254"+n;return "https://wa.me/"+n+"?text="+encodeURIComponent(t)};
 const remind=c=>`Hello ${c.name}, a friendly reminder from Keep Walking Shoes Shop. Your balance is ${KSh(c.bal)}${c.due?", promised by "+fmtDate(c.due):""}. Please pay by M-Pesa or at the shop. Thank you!`;
 const stmt=c=>`Keep Walking Shoes Shop - statement for ${c.name}\n`+c.sales.map(s=>`${fmtDate(s.date)} ${s.shoe} x${s.qty}: ${KSh(s.qty*s.sell)}`+(s.paid?` (deposit ${KSh(s.paid)})`:"")).join("\n")+"\n"+c.pays.filter(p=>(p.status||"cleared")==="cleared").map(p=>`${fmtDate(p.date)} payment: ${KSh(p.amount)}`).join("\n")+`\nPaid ${KSh(c.paid)} of ${KSh(c.debt)}. Balance: ${KSh(Math.max(c.bal,0))}`;
@@ -244,10 +244,14 @@ function toolsHTML(){
   S.sales.filter(x=>x.date>=d30).forEach(x=>{(bs[key(x.shoe)]??={n:x.shoe,q:0}).q+=x.qty;const u=us[x.by||"?"]??={n:0,t:0,d:0};u.n++;u.t+=x.qty*x.sell});
   Object.keys(V).forEach(k=>V[k].forEach(x=>{if(x.voidAt>=Date.now()-30*864e5)(us[x.voidBy||"?"]??={n:0,t:0,d:0}).d++}));
   const best=Object.values(bs).sort((a,b)=>b.q-a.q).slice(0,5),slow=rows.filter(r=>r.left>0&&!bs[key(r.name)]).slice(0,6),low=rows.filter(r=>r.left>0&&r.left<=LOW);
+  const sp={};S.sup.forEach(x=>{const o=sp[key(x.supplier)]??={n:x.supplier,b:0};o.b+=x.kind==="paid"?-x.amount:x.amount});
+  const sps=Object.values(sp).sort((a,b)=>b.b-a.b),adjs=newest(S.adj).slice(0,5);
   const cl=newest(S.close).slice(0,5),L=(a,f)=>a.length?a.map(f).join(""):`<small>None</small>`;
   return `<div class="card"><h3>🧮 Close the day</h3><p class="k" style="margin:0 0 8px">Expected today (sales + cleared payments): <b>${KSh(col)}</b></p>
   <form data-form="close"><input type="hidden" name="expected" value="${col}"><label>Cash counted</label><input name="cash" type="number" min="0" inputmode="numeric" required><label>M-Pesa / bank received</label><input name="mpesa" type="number" min="0" inputmode="numeric" value="0"><label>Note (optional)</label><input name="note"><button class="btn dark" type="submit">Save day close</button></form>
   ${cl.map(c=>`<div class="row"><span>${fmtDate(c.date)} · ${esc(c.by||"")}</span><b class="${c.diff<0?"out":"in"}">${c.diff===0?"Balanced ✔":(c.diff>0?"+":"")+KSh(c.diff)}</b></div>`).join("")}</div>
+  <div class="card"><h3>📋 Stock count / adjust</h3><form data-form="adjust"><label>Shoe</label><select name="shoe">${rows.map(r=>`<option value="${esc(r.name)}">${esc(r.name)} (system: ${r.left})</option>`).join("")}</select><label>Pairs actually on the shelf</label><input name="counted" type="number" min="0" inputmode="numeric" required><label>Reason</label><select name="reason"><option>Stock count</option><option>Damaged</option><option>Lost / stolen</option><option>Found</option></select><button class="btn dark" type="submit">Save adjustment</button></form>${adjs.map(a=>`<div class="row"><span>${fmtDate(a.date)} · ${esc(a.shoe)} · ${esc(a.reason)}</span><b class="${a.qty<0?"out":"in"}">${a.qty>0?"+":""}${a.qty}</b></div>`).join("")}</div>
+  <div class="card"><h3>🚚 Suppliers</h3><form data-form="supplier"><label>Supplier name</label><input name="supplier" required><label>Type</label><select name="kind"><option value="bought">Bought on credit (we owe)</option><option value="paid">Paid the supplier</option></select><label>Amount</label><input name="amount" type="number" min="1" inputmode="numeric" required><label>Note (optional)</label><input name="note"><button class="btn dark" type="submit">Save</button></form>${sps.map(x=>`<div class="row"><span>${esc(x.n)}</span><b class="${x.b>0?"out":"in"}">${x.b>0?"We owe "+KSh(x.b):"Settled"}</b></div>`).join("")}</div>
   <div class="card"><h3>📊 Last 30 days</h3><b>🏆 Best sellers</b>${L(best,b=>`<div class="row"><span>${esc(b.n)}</span><span>${b.q} pairs</span></div>`)}
   <b>🐌 Not sold in 30 days</b>${L(slow,r=>`<div class="row"><span>${esc(r.name)}</span><span>${r.left} left</span></div>`)}
   <b>🟠 Low stock (${LOW} or fewer)</b>${L(low,r=>`<div class="row"><span>${esc(r.name)}</span><span class="out">${r.left} left</span></div>`)}
@@ -255,7 +259,7 @@ function toolsHTML(){
 function customers(){
   const m={};
   const get=n=>m[key(n)]??={name:n.trim(),phone:"",debt:0,paid:0,pending:0,due:"",sales:[],pays:[]};
-  for(const s of S.sales)if(s.customer){const c=get(s.customer);c.debt+=s.qty*s.sell;c.paid+=s.paid;if(s.phone)c.phone=s.phone;c.sales.push(s);if(s.due&&(!c.due||s.due<c.due))c.due=s.due}
+  for(const s of S.sales)if(s.customer){const c=get(s.customer);c.debt+=s.qty*s.sell;if(s.dep==="pending")c.pending+=s.paid;else if(s.dep!=="rejected")c.paid+=s.paid;if(s.phone)c.phone=s.phone;c.sales.push(s);if(s.due&&(!c.due||s.due<c.due))c.due=s.due}
   for(const p of S.pay){const c=get(p.customer),st=p.status||"cleared";if(st==="cleared")c.paid+=p.amount;else if(st==="pending")c.pending+=p.amount;c.pays.push(p)}
   return Object.values(m).map(c=>({...c,pays:c.pays.sort((a,b)=>(a.date>b.date)-(a.date<b.date)),bal:c.debt-c.paid})).sort((a,b)=>b.bal-a.bal);
 }
@@ -263,6 +267,7 @@ function stockRows(){
   const m={},row=n=>m[key(n)]??={name:n.trim(),in:0,out:0,buy:0,price:0,photo:"",id:""};
   for(const h of S.shoes){const r=row(h.name);Object.assign(r,{name:h.name,price:h.price||0,buy:h.buy||0,photo:h.photo||"",id:h.id})}
   for(const x of [...S.stock].sort((a,b)=>a.ts-b.ts)){const r=row(x.shoe);r.in+=x.qty;r.buy=x.buy}
+  for(const x of S.adj){const r=row(x.shoe);r.in+=x.qty}
   for(const x of S.sales){const r=m[key(x.shoe)];if(r)r.out+=x.qty}
   return Object.values(m).map(r=>({...r,left:r.in-r.out}));
 }
@@ -329,7 +334,8 @@ sell(){
 },
 debts(){
   const cs=customers(),owing=cs.filter(c=>c.bal>0),clear=cs.filter(c=>c.bal<=0),td=today(),pend=S.pay.filter(p=>p.status==="pending");
-  const over=owing.filter(c=>c.due&&c.due<td).length;
+  const over=owing.filter(c=>c.due&&c.due<td).length,pdep=S.sales.filter(x=>x.dep==="pending");
+  const drow=x=>`<div class="row" style="flex-wrap:wrap"><div><b class="in">− ${KSh(x.paid)}</b> <span class="tag">⏳ Deposit awaiting approval</span><small>${esc(x.customer)} · ${fmtDate(x.date)} · ${esc(x.shoe)} · by ${esc(x.by||"")}</small><div style="display:flex;gap:6px;margin-top:6px"><button class="btn sm" data-act="depok" data-id="${x.id}">✔ Clear</button><button class="btn sm dark" data-act="depbad" data-id="${x.id}">✖ Not cleared</button></div></div></div>`;
   const PT={pending:["⏳ Awaiting approval",""],cleared:["✔ Cleared",""],rejected:["✖ Not cleared","bad"]};
   const appr=p=>can("edit")&&p.status==="pending"?`<div style="display:flex;gap:6px;margin-top:6px"><button class="btn sm" data-act="payok" data-id="${p.id}">✔ Clear</button><button class="btn sm dark" data-act="paybad" data-id="${p.id}">✖ Not cleared</button></div>`:"";
   const prow=(p,n)=>{const[l,cl]=PT[p.status||"cleared"],rj=p.status==="rejected";return `<div class="row" style="flex-wrap:wrap"><div><b class="${rj?"":"in"}" style="${rj?"text-decoration:line-through":""}">− ${KSh(p.amount)}</b> <span class="tag ${cl}">${l}</span><small>${n?esc(p.customer)+" · ":""}${fmtDate(p.date)} · ${esc(p.method||"Cash")}${p.ref?" · "+esc(p.ref):""}${p.by?" · by "+esc(p.by):""}${p.rejectReason?" · "+esc(p.rejectReason):""}</small>${appr(p)}</div><div>${X("pay",p.id)}</div></div>`};
@@ -337,12 +343,12 @@ debts(){
     st=c.bal<=0?["🟢 Cleared",""]:od?["🔴 Overdue","bad"]:c.paid>0?["🟡 Part-paid",""]:["🔴 Not cleared","bad"],avail=c.bal-c.pending;
    return `<details class="card"><summary><div class="row" style="border:0;padding:0"><div><b>${esc(c.name)}</b><small>${esc(c.phone||"No phone")}${c.bal>0&&c.due?" · pay by "+fmtDate(c.due):""}</small></div><div style="text-align:right"><b class="${c.bal>0?"out":"in"}">${KSh(Math.max(c.bal,0))}</b><br><span class="tag ${st[1]}">${st[0]}</span></div></div>
    <div style="height:8px;background:#e6e9ef;border-radius:99px;overflow:hidden;margin:10px 0 4px"><div style="width:${pct}%;height:100%;background:var(--in)"></div></div><small>Paid ${KSh(c.paid)} of ${KSh(c.debt)} · ${pct}%${c.pending?" · ⏳ "+KSh(c.pending)+" awaiting approval":""}</small></summary>
-   <div class="more">${c.sales.map(s=>`<div class="row"><span>${fmtDate(s.date)} · ${esc(s.shoe)} × ${s.qty}</span><span>${KSh(s.qty*s.sell)}</span></div>${s.paid>0?`<div class="row"><span class="in">${fmtDate(s.date)} · Deposit / paid at sale</span><span class="in">− ${KSh(s.paid)}</span></div>`:""}`).join("")}
+   <div class="more">${c.sales.map(s=>`<div class="row"><span>${fmtDate(s.date)} · ${esc(s.shoe)} × ${s.qty}</span><span>${KSh(s.qty*s.sell)}</span></div>${s.paid>0?`<div class="row"><span class="in">${fmtDate(s.date)} · Deposit / paid at sale${s.dep==="pending"?" ⏳ awaiting approval":s.dep==="rejected"?" ✖ not cleared":""}</span><span class="in">− ${KSh(s.paid)}</span></div>`:""}`).join("")}
    ${c.pays.map(p=>prow(p)).join("")}
    <div style="display:flex;gap:8px;margin-top:10px">${avail>0?`<button class="btn sm" data-act="payin" data-c="${esc(c.name)}" data-bal="${avail}">Receive payment</button>`:""}${c.phone?`<a class="btn sm dark" style="text-decoration:none" href="tel:${esc(c.phone)}">Call</a>`:""}${c.bal>0?`<a class="btn sm" style="text-decoration:none" target="_blank" href="${wa(c.phone,remind(c))}">💬 Remind</a>`:""}<a class="btn sm dark" style="text-decoration:none" target="_blank" href="${wa(c.phone,stmt(c))}">🧾 Statement</a></div></div></details>`};
   return `<h2>Customer debts</h2>
   <div class="card hero"><small>Total owed to the shop</small><div class="big">${KSh(sum(owing,c=>c.bal))}</div><small>${owing.length} customer${owing.length===1?"":"s"} still owing${over?" · "+over+" overdue":""}${pend.length?" · "+KSh(sum(pend,p=>p.amount))+" awaiting approval":""}</small></div>
-  ${can("edit")&&pend.length?`<h3>⏳ Payments awaiting approval (${pend.length})</h3><div class="card">${pend.map(p=>prow(p,1)).join("")}</div>`:""}
+  ${can("edit")&&(pend.length||pdep.length)?`<h3>⏳ Awaiting approval (${pend.length+pdep.length})</h3><div class="card">${pdep.map(drow).join("")}${pend.map(p=>prow(p,1)).join("")}</div>`:""}
   ${owing.map(card).join("")||`<div class="card empty">Nobody owes the shop. Credit sales appear here when you add a customer name on a sale.</div>`}
   ${clear.length?`<h3>Cleared</h3>${clear.map(card).join("")}`:""}`;
 },
@@ -404,7 +410,7 @@ function renderNow(){
   if(!started)return;
   if((tab==="exp"&&!can("exp"))||(tab==="logs"&&!can("logs")))tab="home";
   status();
-  $("#nav").innerHTML=NAV.filter(([k])=>(k!=="exp"||can("exp"))&&(k!=="logs"||can("logs"))).map(([k,i,l])=>`<button data-act="go" data-v="${k}" class="${tab===k?"on":""}"><span>${i}</span>${l}${k==="debts"&&can("edit")&&S.pay.some(p=>p.status==="pending")?" 🔴":""}${k==="stock"&&stockRows().some(r=>r.left>0&&r.left<=LOW)?" 🟠":""}</button>`).join("");
+  $("#nav").innerHTML=NAV.filter(([k])=>(k!=="exp"||can("exp"))&&(k!=="logs"||can("logs"))).map(([k,i,l])=>`<button data-act="go" data-v="${k}" class="${tab===k?"on":""}"><span>${i}</span>${l}${k==="debts"&&can("edit")&&(S.pay.some(p=>p.status==="pending")||S.sales.some(x=>x.dep==="pending"))?" 🔴":""}${k==="stock"&&stockRows().some(r=>r.left>0&&r.left<=LOW)?" 🟠":""}</button>`).join("");
   $("#main").innerHTML=views[tab]();
 }
 
@@ -461,6 +467,7 @@ document.addEventListener("click",async e=>{
   else if(a==="edit"){const k=b.dataset.k,r=S[k].find(x=>x.id===b.dataset.id);if(!r||!can("edit"))return;
     sheet(`<h2>Edit ${KN[k].toLowerCase()}</h2><form data-form="edit"><input type="hidden" name="k" value="${k}"><input type="hidden" name="id" value="${esc(r.id)}">${FIELDS[k].map(([n,l,t])=>`<label>${l}</label><input name="${n}" type="${t}" ${t==="number"?'min="0" inputmode="numeric"':""} value="${esc(r[n])}">`).join("")}<button class="btn" type="submit">Save changes</button></form>`)}
   else if(a==="del"){const k=b.dataset.k;if(confirm("Delete this record? It stays under Logs > Deleted records and in the Excel backup.")){logAct("Deleted",k,sm(S[k].find(x=>x.id===b.dataset.id)||{}));updateDoc(doc(db,COL[k],b.dataset.id),{void:true,voidBy:me.name,voidAt:Date.now()}).catch(()=>toast("Not allowed or could not delete"))}}
+  else if(a==="depok"||a==="depbad"){const x=S.sales.find(y=>y.id===b.dataset.id);if(!x||!can("edit"))return;const ok=a==="depok";updateDoc(doc(db,"sales",x.id),{dep:ok?"cleared":"rejected",depBy:me.name,depAt:Date.now()}).then(()=>toast(ok?"Deposit cleared":"Marked not cleared")).catch(()=>toast("Not allowed"));logAct(ok?"Deposit cleared":"Deposit not cleared","sales",sm(x))}
   else if(a==="payok"){const p=S.pay.find(x=>x.id===b.dataset.id);if(!p||!can("edit"))return;updateDoc(doc(db,"payments",p.id),{status:"cleared",clearedBy:me.name,clearedAt:Date.now()}).then(()=>toast("Payment cleared")).catch(()=>toast("Not allowed"));logAct("Payment cleared","pay",sm(p))}
   else if(a==="paybad"){const p=S.pay.find(x=>x.id===b.dataset.id);if(!p||!can("edit"))return;const why=prompt("Why was it not cleared? (e.g. M-Pesa code not found)");if(why===null)return;updateDoc(doc(db,"payments",p.id),{status:"rejected",rejectReason:why.trim(),clearedBy:me.name,clearedAt:Date.now()}).then(()=>toast("Marked not cleared")).catch(()=>toast("Not allowed"));logAct("Payment not cleared","pay",sm(p)+(why?" | "+why:""))}
   else if(a==="payin"){
@@ -517,10 +524,13 @@ document.addEventListener("submit",async e=>{
       if(!(sell>0))return toast("Enter the selling price");
       if(!(paid>=0)||paid>total)return toast("Amount paid cannot be more than the total");
       if(paid<total&&!d.customer.trim())return toast("Add the customer's name for credit sales");
-      const st=stockRows().find(r=>key(r.name)===key(d.shoe));
+      const st=stockRows().find(r=>key(r.name)===key(d.shoe)),mgr=can("edit");
+      if(st&&st.price){const mn=Math.round(st.price*(100-DISC)/100);if(sell<mn){if(!mgr)return toast("Minimum price is "+KSh(mn)+". Ask a manager to record this sale.");if(!confirm("Selling below the minimum price of "+KSh(mn)+". Continue?"))return}}
+      if(paid<total){const cu=customers().find(c=>key(c.name)===key(d.customer)),owe=(cu?cu.bal:0)+total-paid,od=cu&&cu.bal>0&&cu.due&&cu.due<today();
+        if(od||owe>CREDIT_LIMIT){const why=od?"This customer is overdue.":"This takes their debt to "+KSh(owe)+" (limit "+KSh(CREDIT_LIMIT)+").";if(!mgr)return toast(why+" Ask a manager.");if(!confirm(why+" Allow credit anyway?"))return}}
       if(st&&qty>st.left&&!confirm("Only "+st.left+" of "+st.name+" in stock. Sell anyway?"))return;
       if(f.dataset.busy)return;f.dataset.busy=1;
-      add("sales",{date:today(),shoe:d.shoe.trim(),qty,buy:+d.buy||0,sell,paid:Math.min(paid,total),customer:d.customer.trim(),phone:d.phone.trim(),due:paid<total?(d.due||""):""});
+      add("sales",{date:today(),shoe:d.shoe.trim(),qty,buy:+d.buy||0,sell,paid:Math.min(paid,total),customer:d.customer.trim(),phone:d.phone.trim(),due:paid<total?(d.due||""):"",dep:paid>0&&paid<total&&!mgr?"pending":""});
       toast("Sale saved");
     }
     if(type==="payment"){
@@ -552,6 +562,19 @@ document.addEventListener("submit",async e=>{
         updateDoc(doc(db,COL[k],id),{...u,editBy:me.name,editAt:Date.now()}).catch(()=>toast("Not allowed"));
         logAct("Edited",k,sm(r)+" | "+ch.join("; "));toast("Record updated")}
       document.querySelector(".sheet")?.remove();
+    }
+    if(type==="adjust"){
+      if(!can("edit"))return;
+      const r=stockRows().find(r=>key(r.name)===key(d.shoe)),c=+d.counted;
+      if(!r||!Number.isInteger(c)||c<0)return toast("Check the count");
+      const diff=c-r.left;if(!diff)return toast("Count matches the system. Nothing to adjust.");
+      if(f.dataset.busy)return;f.dataset.busy=1;
+      add("adj",{date:today(),shoe:r.name,qty:diff,before:r.left,counted:c,reason:d.reason});toast("Stock adjusted by "+diff);
+    }
+    if(type==="supplier"){
+      if(!can("edit")||!(+d.amount>0))return;
+      if(f.dataset.busy)return;f.dataset.busy=1;
+      add("sup",{date:today(),supplier:d.supplier.trim(),kind:d.kind,amount:+d.amount,note:d.note.trim()});toast("Saved");
     }
     if(type==="close"){
       if(!can("edit"))return;
