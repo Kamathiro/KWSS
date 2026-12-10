@@ -136,7 +136,7 @@ input[type=file]{padding:10px}
 import cfg from "./firebase-config.js";
 import {initializeApp,getApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut,createUserWithEmailAndPassword,sendPasswordResetEmail} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,addDoc,updateDoc,setDoc,doc,onSnapshot} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,addDoc,updateDoc,setDoc,doc,onSnapshot,query,orderBy,limit} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const {ownerEmail:OWNER="wanjohisteve85@gmail.com",...fb}=cfg;
 if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
@@ -152,8 +152,8 @@ const key=s=>String(s).trim().toLowerCase();
 const fmtDate=d=>new Date(d+"T00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short"});
 function toast(t){const e=$("#toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",2600)}
 
-let db,auth,tab="home",period="today",started=false,me=null,unsubs=[],sf="all";
-const S={sales:[],pay:[],stock:[],exp:[],users:[],shoes:[]},V={sales:[],pay:[],stock:[],exp:[]},pend={};
+let db,auth,tab="home",period="today",started=false,me=null,unsubs=[],sf="all",lf="all",lu="all",lv="act";
+const S={logs:[],sales:[],pay:[],stock:[],exp:[],users:[],shoes:[]},V={sales:[],pay:[],stock:[],exp:[]},pend={};
 const COL={sales:"sales",pay:"payments",stock:"stock",exp:"expenses",shoes:"shoes"};
 
 if(cfg.apiKey.startsWith("PASTE")){
@@ -163,6 +163,7 @@ if(cfg.apiKey.startsWith("PASTE")){
   auth=getAuth(app);
   db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
   onAuthStateChanged(auth,u=>{
+    clearInterval(window._hb);clearInterval(window._ui);
     unsubs.forEach(f=>f());unsubs=[];started=false;me=null;for(const k in S)S[k]=[];
     if(!u){$("#login").hidden=false;$("#login").style.display="";$("#app").hidden=true;return}
     const ref=doc(db,"users",u.uid),deny=m=>{$("#lerr").textContent=m;signOut(auth)};
@@ -174,14 +175,19 @@ if(cfg.apiKey.startsWith("PASTE")){
       const d=snap.data();
       if(!d.active)return deny("Your account is switched off. Ask the owner.");
       const first=!me;me={...d,uid:u.uid};
+      if(first){const beat=()=>{if(document.visibilityState==="visible")updateDoc(ref,{lastSeen:Date.now()}).catch(()=>{})};beat();logAct("Opened app","user","");window._hb=setInterval(beat,60000);document.addEventListener("visibilitychange",beat);window._ui=setInterval(()=>{if(tab==="more"&&!typing())render()},30000)}
       first?begin():render();
     },e=>deny("Cannot read your profile ("+e.code+"). The owner must publish the new Firestore rules.")));
   });
 }
-const add=(k,data)=>addDoc(collection(db,COL[k]),{...data,ts:Date.now(),by:me.name,byEmail:me.email}).catch(e=>toast("Could not save ("+e.code+"). Check the Firestore rules."));
-const CAN={owner:{exp:1,del:1,backup:1,team:1,profit:1,stockEdit:1},manager:{exp:1,del:1,backup:1,profit:1,stockEdit:1},cashier:{}};
+const KN={sales:"Sale",pay:"Payment",stock:"Stock",exp:"Expense",shoes:"Shoe",user:"User"};
+const sm=x=>[x.shoe||x.name||x.customer||x.type||"",x.qty?"× "+x.qty:"",x.amount?KSh(x.amount):x.sell?KSh(x.sell*(x.qty||1)):"",x.customer&&x.shoe?"("+x.customer+")":""].filter(Boolean).join(" ");
+const logAct=(action,kind,detail)=>{try{return addDoc(collection(db,"logs"),{ts:Date.now(),by:me.name,byEmail:me.email,role:me.role,action,kind,detail:detail||""}).catch(()=>{})}catch{}};
+const FIELDS={sales:[["date","Date","date"],["shoe","Shoe","text"],["qty","Pairs","number"],["sell","Selling price (each)","number"],["paid","Amount paid","number"],["customer","Customer","text"]],pay:[["date","Date","date"],["customer","Customer","text"],["amount","Amount","number"]],stock:[["date","Date","date"],["shoe","Shoe","text"],["qty","Pairs","number"],["buy","Buying price","number"]],exp:[["date","Date","date"],["type","Type","text"],["amount","Amount","number"],["note","Note","text"]]};
+const add=(k,data)=>{logAct("Added",k,sm(data));return addDoc(collection(db,COL[k]),{...data,ts:Date.now(),by:me.name,byEmail:me.email}).catch(e=>toast("Could not save ("+e.code+"). Check the Firestore rules."))}
+const CAN={owner:{edit:1,exp:1,del:1,backup:1,team:1,profit:1,stockEdit:1},"ICT Support":{edit:1,logs:1,exp:1,del:1,backup:1,team:1,profit:1,stockEdit:1},manager:{edit:1,exp:1,del:1,backup:1,profit:1,stockEdit:1},cashier:{}};
 const can=p=>!!CAN[me?.role]?.[p];
-const X=(k,id)=>can("del")?`<button class="x" data-act="del" data-k="${k}" data-id="${id}" aria-label="Delete">×</button>`:"";
+const X=(k,id)=>(can("edit")&&FIELDS[k]?`<button class="x" data-act="edit" data-k="${k}" data-id="${id}" aria-label="Edit">✎</button>`:"")+(can("del")?`<button class="x" data-act="del" data-k="${k}" data-id="${id}" aria-label="Delete">×</button>`:"");
 const typing=()=>!!document.activeElement?.closest("#main form")||!!document.querySelector("#main details[open] form");
 let fails=0;
 function lock(sec){const b=document.querySelector("#login [type=submit]");b.disabled=true;let t=sec;
@@ -195,6 +201,7 @@ function begin(){
   for(const k of ks)unsubs.push(onSnapshot(collection(db,COL[k]),{includeMetadataChanges:true},sn=>{
     const all=sn.docs.map(d=>({id:d.id,...d.data()}));S[k]=all.filter(x=>!x.void);V[k]=all.filter(x=>x.void);
     pend[k]=sn.metadata.hasPendingWrites;status();if(!typing())render()},er=>toast("Cannot load data ("+er.code+"). Check the Firestore rules.")));
+  if(can("logs"))unsubs.push(onSnapshot(query(collection(db,"logs"),orderBy("ts","desc"),limit(400)),sn=>{S.logs=sn.docs.map(d=>({id:d.id,...d.data()}));if(tab==="logs"&&!typing())render()}));
   if(can("team"))unsubs.push(onSnapshot(collection(db,"users"),sn=>{S.users=sn.docs.map(d=>({id:d.id,...d.data()}));if(tab==="more"&&!typing())render()}));
   render();
 }
@@ -209,18 +216,20 @@ async function backup(){
   put("Stock levels",stockRows().sort((a,b)=>a.name.localeCompare(b.name)).map(r=>({Shoe:r.name,"Selling price":r.price,"Last buying price":r.buy,Bought:r.in,Sold:r.out,Left:r.left,Status:r.left<=0?"SOLD OUT":r.left<=2?"Low":"In stock"})));
   put("Stock purchases",asc(S.stock).map(x=>({Date:x.date,Shoe:x.shoe,Qty:x.qty,"Buying price":x.buy,"Recorded by":x.by||""})));
   put("Expenses",asc(S.exp).map(x=>({Date:x.date,Type:x.type,Amount:x.amount,Note:x.note||"","Recorded by":x.by||""})));
+  if(can("logs"))put("Activity log",S.logs.map(l=>({Time:new Date(l.ts).toLocaleString(),User:l.by,Role:l.role,Action:l.action,Type:l.kind,Detail:l.detail})));
   put("Deleted records",Object.keys(V).flatMap(k=>V[k].map(x=>({Type:k,Date:x.date,Detail:x.shoe||x.customer||x.type||"",Amount:x.amount??x.qty*x.sell,"Deleted by":x.voidBy||"","Deleted at":x.voidAt?new Date(x.voidAt).toLocaleString():""}))));
   XLSX.writeFile(wb,"Keep-Walking-Backup-"+today()+".xlsx");
   try{localStorage.setItem("kws_bk",today())}catch{}
   toast("Backup downloaded");render();
 }
+const presence=u=>{const t=u.lastSeen||0,on=Date.now()-t<150000;return on?`<span class="tag">🟢 Online</span>`:`<span class="tag" style="background:#eee;color:#666">${t?"Last seen "+new Date(t).toLocaleString([],{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"Never seen"}</span>`};
 const teamHTML=()=>`<div class="card"><h3>Add a team member</h3><form data-form="user">
   <label>Name</label><input name="name" required><label>Email</label><input name="email" type="email" required>
   <label>Password (at least 6 characters)</label><input name="password" minlength="6" required>
-  <label>Role</label><select name="role"><option value="cashier">Cashier: sells and takes payments</option><option value="manager">Manager: also stock, expenses, backup, deleting</option><option value="owner">Owner: everything, adds users</option></select>
+  <label>Role</label><select name="role"><option value="cashier">Cashier: sells and takes payments</option><option value="manager">Manager: also stock, expenses, backup, deleting</option><option value="owner">Owner: everything, adds users</option><option value="ICT Support">ICT Support: same as Owner</option></select>
   <button class="btn" type="submit">Add user</button></form></div>
-  <h3>Team</h3><div class="card">${S.users.map(u=>{const self=u.id===me.uid;return `<div class="row" style="flex-wrap:wrap"><div><b>${esc(u.name)}</b> <span class="tag ${u.active?"":"bad"}">${u.active?"Active":"Off"}</span><small>${esc(u.email)}</small></div>
-  <div style="display:flex;gap:6px;align-items:center"><select data-role="${u.id}" style="width:auto;padding:8px" ${self?"disabled":""}>${["cashier","manager","owner"].map(r=>`<option ${u.role===r?"selected":""}>${r}</option>`).join("")}</select>
+  <h3>Team</h3><div class="card">${S.users.filter(u=>u.role!=="ICT Support").map(u=>{const self=u.id===me.uid;return `<div class="row" style="flex-wrap:wrap"><div><b>${esc(u.name)}</b> <span class="tag ${u.active?"":"bad"}">${u.active?"Active":"Off"}</span> ${presence(u)}<small>${esc(u.email)}</small></div>
+  <div style="display:flex;gap:6px;align-items:center"><select data-role="${u.id}" style="width:auto;padding:8px" ${self?"disabled":""}>${["cashier","manager","owner","ICT Support"].map(r=>`<option ${u.role===r?"selected":""}>${r}</option>`).join("")}</select>
   ${self?"":`<button class="btn sm dark" data-act="toggle" data-id="${u.id}" data-on="${u.active?1:0}">${u.active?"Switch off":"Switch on"}</button><button class="btn sm" data-act="reset" data-email="${esc(u.email)}">Reset password</button>`}</div></div>`}).join("")||`<div class="empty">No team members yet.</div>`}</div>`;
 
 /* ---------- derived data ---------- */
@@ -253,7 +262,7 @@ function calcVal(){let e=cx.replace(/×/g,"*").replace(/÷/g,"/").replace(/−/g
 function calcUpdate(){const v=calcVal();$("#cx").textContent=cx||" ";$("#cr").textContent=v===null?"0":v.toLocaleString("en-KE");
   const g=+$("#cg").value;$("#cc").textContent=v===null||!g?"":g>=v?"Change: "+KSh(g-v):"Short: "+KSh(v-g);
   $("#cc").className=g&&v!==null&&g<v?"out":"in"}
-const NAV=[["home","🏠","Home"],["sell","👟","Sell"],["debts","📒","Debts"],["stock","📦","Stock"],["exp","🧾","Expenses"],["more","⚙️","More"]];
+const NAV=[["home","🏠","Home"],["sell","👟","Sell"],["debts","📒","Debts"],["stock","📦","Stock"],["exp","🧾","Expenses"],["logs","📜","Logs"],["more","⚙️","More"]];
 const views={
 more(){
   let bk="";try{bk=localStorage.getItem("kws_bk")||""}catch{}
@@ -340,13 +349,32 @@ exp(){
    <button class="btn dark" type="submit">Save expense</button>
   </form>
   <h3>Recent expenses</h3><div class="card">${list.length?list.map(e=>`<div class="row"><div><b>${esc(e.type)}</b><small>${fmtDate(e.date)}${e.note?" · "+esc(e.note):""}</small></div><div><b>${KSh(e.amount)}</b>${X("exp",e.id)}</div></div>`).join(""):`<div class="empty">No expenses recorded.</div>`}</div>`;
-}};
+},
+logs(){return logsHTML()}
+};
+function logsHTML(){
+  const L=S.logs,T=t=>new Date(t).toLocaleString([],{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}),t0=new Date().setHours(0,0,0,0);
+  const added=[["sales",S.sales,V.sales],["pay",S.pay,V.pay],["stock",S.stock,V.stock],["exp",S.exp,V.exp],["shoes",S.shoes,[]]].flatMap(([k,a,b])=>[...a,...b].map(x=>({...x,k}))).sort((a,b)=>(b.ts||0)-(a.ts||0));
+  const del=Object.keys(V).flatMap(k=>V[k].map(x=>({...x,k}))).sort((a,b)=>(b.voidAt||0)-(a.voidAt||0));
+  const names=[...new Set([...L.map(l=>l.by),...added.map(x=>x.by),...del.map(x=>x.voidBy)].filter(Boolean))];
+  const addT=added.filter(x=>x.ts>=t0),delT=del.filter(x=>x.voidAt>=t0),by={};
+  addT.forEach(x=>(by[x.by]=by[x.by]||[0,0])[0]++);delT.forEach(x=>(by[x.voidBy]=by[x.voidBy]||[0,0])[1]++);
+  const FL=[["all","All"],["Added","Added"],["Edited","Edited"],["Deleted","Deleted"],["Restored","Restored"],["user","Users"]];
+  const VW=[["act","Activity"],["add","Added ("+added.length+")"],["del","Deleted ("+del.length+")"]];
+  let body;
+  if(lv==="add")body=added.filter(x=>lu==="all"||x.by===lu).slice(0,200).map(x=>`<div class="row"><div><b>${esc(KN[x.k])}: ${esc(sm(x))}</b><small>Added by ${esc(x.by||"?")} · ${x.ts?T(x.ts):""}${x.void?" · DELETED by "+esc(x.voidBy||""):""}${x.editAt?" · edited by "+esc(x.editBy||"")+" "+T(x.editAt):""}</small></div></div>`).join("")||`<div class="empty">No records.</div>`;
+  else if(lv==="del")body=del.filter(x=>lu==="all"||x.voidBy===lu).slice(0,200).map(x=>`<div class="row"><div><b>${esc(KN[x.k])}: ${esc(sm(x))}</b><small>Added by ${esc(x.by||"?")} · deleted by ${esc(x.voidBy||"?")} · ${x.voidAt?T(x.voidAt):""}</small></div><button class="btn sm dark" data-act="restore" data-k="${x.k}" data-id="${x.id}">Restore</button></div>`).join("")||`<div class="empty">No deleted records.</div>`;
+  else body=`<div class="chips" style="flex-wrap:wrap">${FL.map(([k,l])=>`<button data-act="lf" data-v="${k}" class="${lf===k?"on":""}">${l}</button>`).join("")}</div>`+`<div class="card" style="margin:0">`+(L.filter(l=>(lu==="all"||l.by===lu)&&(lf==="all"||(lf==="user"?l.kind==="user":l.action===lf))).slice(0,150).map(l=>`<div class="row"><div><b>${esc(l.action)} · ${esc(KN[l.kind]||l.kind)}</b><small>${esc(l.detail)}</small><small>${esc(l.by)} (${esc(l.role)}) · ${T(l.ts)}</small></div></div>`).join("")||`<div class="empty">No activity found.</div>`)+`</div>`;
+  return `<h2>Tracking</h2><div class="card"><b>Today: ${addT.length} added · ${delT.length} deleted</b><small>${Object.entries(by).map(([n,c])=>esc(n)+": "+c[0]+" added, "+c[1]+" deleted").join(" · ")||"Nothing yet"}</small></div>
+  <div class="chips">${VW.map(([k,l])=>`<button data-act="lv" data-v="${k}" class="${lv===k?"on":""}">${l}</button>`).join("")}</div>
+  <select data-logu style="margin-bottom:12px"><option value="all">All users</option>${names.map(n=>`<option ${lu===n?"selected":""}>${esc(n)}</option>`).join("")}</select>
+  ${lv==="act"?body:`<div class="card">${body}</div>`}`}
 
 function render(){
   if(!started)return;
-  if(tab==="exp"&&!can("exp"))tab="home";
+  if((tab==="exp"&&!can("exp"))||(tab==="logs"&&!can("logs")))tab="home";
   status();
-  $("#nav").innerHTML=NAV.filter(([k])=>k!=="exp"||can("exp")).map(([k,i,l])=>`<button data-act="go" data-v="${k}" class="${tab===k?"on":""}"><span>${i}</span>${l}</button>`).join("");
+  $("#nav").innerHTML=NAV.filter(([k])=>(k!=="exp"||can("exp"))&&(k!=="logs"||can("logs"))).map(([k,i,l])=>`<button data-act="go" data-v="${k}" class="${tab===k?"on":""}"><span>${i}</span>${l}</button>`).join("");
   $("#main").innerHTML=views[tab]();
 }
 
@@ -360,7 +388,7 @@ document.addEventListener("click",async e=>{
   else if(a==="period"){period=b.dataset.v;render()}
   else if(a==="logout"){signOut(auth)}
   else if(a==="backup"){backup()}
-  else if(a==="toggle"){updateDoc(doc(db,"users",b.dataset.id),{active:b.dataset.on!=="1"}).then(()=>toast("Updated")).catch(()=>toast("Not allowed"))}
+  else if(a==="toggle"){logAct(b.dataset.on==="1"?"Switched off":"Switched on","user",b.closest(".row")?.querySelector("small")?.textContent||"");updateDoc(doc(db,"users",b.dataset.id),{active:b.dataset.on!=="1"}).then(()=>toast("Updated")).catch(()=>toast("Not allowed"))}
   else if(a==="reset"){sendPasswordResetEmail(auth,b.dataset.email).then(()=>toast("Password reset email sent")).catch(()=>toast("Could not send email"))}
   else if(a==="forgot"){
     const em=document.querySelector("#login [name=email]").value.trim().toLowerCase();
@@ -388,7 +416,12 @@ document.addEventListener("click",async e=>{
     else if(k==="="){const v=calcVal();if(v!==null){cx=String(v);fresh=true}}
     else{if(fresh&&!op)cx="";fresh=false;if(op&&/[+−×÷]$/.test(cx))cx=cx.slice(0,-1);if(op&&!cx&&k!=="−")return;cx+=k}
     calcUpdate()}
-  else if(a==="del"){if(confirm("Delete this record? It stays in the Excel backup under Deleted records."))updateDoc(doc(db,COL[b.dataset.k],b.dataset.id),{void:true,voidBy:me.name,voidAt:Date.now()}).catch(()=>toast("Not allowed or could not delete"))}
+  else if(a==="lv"){lv=b.dataset.v;render()}
+  else if(a==="lf"){lf=b.dataset.v;render()}
+  else if(a==="restore"){const r=V[b.dataset.k].find(x=>x.id===b.dataset.id)||{};updateDoc(doc(db,COL[b.dataset.k],b.dataset.id),{void:false,restoredBy:me.name,restoredAt:Date.now()}).then(()=>toast("Restored")).catch(()=>toast("Not allowed"));logAct("Restored",b.dataset.k,sm(r))}
+  else if(a==="edit"){const k=b.dataset.k,r=S[k].find(x=>x.id===b.dataset.id);if(!r||!can("edit"))return;
+    sheet(`<h2>Edit ${KN[k].toLowerCase()}</h2><form data-form="edit"><input type="hidden" name="k" value="${k}"><input type="hidden" name="id" value="${esc(r.id)}">${FIELDS[k].map(([n,l,t])=>`<label>${l}</label><input name="${n}" type="${t}" ${t==="number"?'min="0" inputmode="numeric"':""} value="${esc(r[n])}">`).join("")}<button class="btn" type="submit">Save changes</button></form>`)}
+  else if(a==="del"){const k=b.dataset.k;if(confirm("Delete this record? It stays under Logs > Deleted records and in the Excel backup.")){logAct("Deleted",k,sm(S[k].find(x=>x.id===b.dataset.id)||{}));updateDoc(doc(db,COL[k],b.dataset.id),{void:true,voidBy:me.name,voidAt:Date.now()}).catch(()=>toast("Not allowed or could not delete"))}}
   else if(a==="payin"){
     const name=b.dataset.c,bal=+b.dataset.bal;
     const s=sheet(`<h2>Payment from ${esc(name)}</h2><p class="k">Balance: ${KSh(bal)}</p><form data-form="payment"><input type="hidden" name="customer" value="${esc(name)}">
@@ -403,6 +436,8 @@ document.addEventListener("change",e=>{
   if(e.target.id==="showpw")document.querySelector("[name=password]").type=e.target.checked?"text":"password";
   if(e.target.name==="photofile"&&e.target.files[0]){const f=e.target.closest("form"),pv=f.querySelector(".pv");
     shrink(e.target.files[0]).then(u=>{f.photo.value=u;pv.src=u;pv.hidden=false}).catch(()=>toast("Could not read that photo"))}
+  if(e.target.dataset.logu!==undefined){lu=e.target.value;render();return}
+  if(e.target.dataset.role)logAct("Role changed","user",e.target.value+" for "+(e.target.closest(".row")?.querySelector("small")?.textContent||""));
   if(e.target.dataset.role)updateDoc(doc(db,"users",e.target.dataset.role),{role:e.target.value}).then(()=>toast("Role updated")).catch(()=>toast("Not allowed"))});
 document.addEventListener("input",e=>{
   if(e.target.id==="cg")return calcUpdate();const f=e.target.closest("#sf");if(!f)return;
@@ -462,6 +497,18 @@ document.addEventListener("submit",async e=>{
       if(qty>0)add("stock",{date:today(),shoe:name,qty,buy});
       toast("Shoe saved");
     }
+    if(type==="edit"){
+      const{k,id,...v}=d,r=S[k]?.find(x=>x.id===id);if(!r||!can("edit"))return;
+      const u={},ch=[];
+      for(const[n,,t]of FIELDS[k]){const nv=t==="number"?+v[n]:String(v[n]??"").trim();
+        if(t==="number"&&!(nv>=0))return toast("Check the numbers");
+        if(nv!==r[n]&&!(r[n]==null&&nv===""))u[n]=nv,ch.push(n+": "+(r[n]??"")+" → "+nv)}
+      if(k==="sales"){const q=u.qty??r.qty,sl=u.sell??r.sell,pd=u.paid??r.paid;if(!Number.isInteger(q)||q<1||!(sl>0)||pd>q*sl)return toast("Check pairs, price and amount paid")}
+      if(ch.length){if(f.dataset.busy)return;f.dataset.busy=1;
+        updateDoc(doc(db,COL[k],id),{...u,editBy:me.name,editAt:Date.now()}).catch(()=>toast("Not allowed"));
+        logAct("Edited",k,sm(r)+" | "+ch.join("; "));toast("Record updated")}
+      document.querySelector(".sheet")?.remove();
+    }
     if(type==="shoeedit"){
       if(!can("stockEdit")||!(+d.price>0))return;
       if(f.dataset.busy)return;f.dataset.busy=1;
@@ -485,7 +532,7 @@ document.addEventListener("submit",async e=>{
       try{c=await createUserWithEmailAndPassword(au2,em,d.password)}catch(er){
         if(er.code==="auth/email-already-in-use")c=await signInWithEmailAndPassword(au2,em,d.password);else throw er}
       await setDoc(doc(db,"users",c.user.uid),{name:d.name.trim(),email:em,role:d.role,active:true,created:Date.now(),by:me.name});
-      await signOut(au2);toast("User added");f.reset();return;
+      logAct("User added","user",d.name.trim()+" · "+d.role);await signOut(au2);toast("User added");f.reset();return;
     }
     document.activeElement?.blur();render();
   }catch(err){toast(err.code==="auth/invalid-credential"?"That email already has an account with a different password":err.code==="auth/weak-password"?"Password must be at least 6 characters":"Could not save. Try again.")}
