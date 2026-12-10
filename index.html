@@ -117,9 +117,10 @@ input[type=file]{padding:10px}
     <label>Password</label><input name="password" type="password" autocomplete="current-password" required>
     <label style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" id="showpw" style="width:auto"> Show password</label>
     <button class="btn" type="submit">Sign in</button>
+    <button class="btn dark" type="button" data-act="forgot" style="margin-top:10px">Forgot password? Email me a reset link</button>
     <div class="err" id="lerr"></div>
   </form>
-  <p class="k" style="margin-top:18px">Version 8</p>
+  <p class="k" style="margin-top:18px">Version 9</p>
 </div>
 
 <div id="app" hidden>
@@ -181,6 +182,9 @@ const CAN={owner:{exp:1,del:1,backup:1,team:1,profit:1,stockEdit:1},manager:{exp
 const can=p=>!!CAN[me?.role]?.[p];
 const X=(k,id)=>can("del")?`<button class="x" data-act="del" data-k="${k}" data-id="${id}" aria-label="Delete">×</button>`:"";
 const typing=()=>!!document.activeElement?.closest("#main form")||!!document.querySelector("#main details[open] form");
+let fails=0;
+function lock(sec){const b=document.querySelector("#login [type=submit]");b.disabled=true;let t=sec;
+  const iv=setInterval(()=>{b.textContent=t>0?"Wait "+t+"s…":"Sign in";if(t--<=0){clearInterval(iv);b.disabled=false}},1000)}
 function status(){const p=Object.values(pend).some(Boolean);
   $("#sub").textContent=new Date().toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"})+" · "+(!navigator.onLine?"📴 Offline, saved on this phone":p?"⏳ Syncing…":"✓ All saved")}
 addEventListener("online",status);addEventListener("offline",status);
@@ -354,6 +358,11 @@ document.addEventListener("click",async e=>{
   else if(a==="backup"){backup()}
   else if(a==="toggle"){updateDoc(doc(db,"users",b.dataset.id),{active:b.dataset.on!=="1"}).then(()=>toast("Updated")).catch(()=>toast("Not allowed"))}
   else if(a==="reset"){sendPasswordResetEmail(auth,b.dataset.email).then(()=>toast("Password reset email sent")).catch(()=>toast("Could not send email"))}
+  else if(a==="forgot"){
+    const em=document.querySelector("#login [name=email]").value.trim().toLowerCase();
+    if(!em)return toast("Type your email first, then tap Forgot password");
+    sendPasswordResetEmail(auth,em).then(()=>{$("#lerr").style.color="var(--in)";$("#lerr").textContent="Reset email sent to "+em+". Open it, choose a new password, then sign in. Check spam too."})
+      .catch(er=>{$("#lerr").style.color="";$("#lerr").textContent=er.code==="auth/too-many-requests"?"Too many requests. Wait a while and try again.":"Could not send the email. Check the address."})}
   else if(a==="sf"){sf=b.dataset.v;render()}
   else if(a==="restock"){const r=stockRows().find(r=>r.name===b.dataset.n);if(!r)return;
     sheet(`<h2>Add stock: ${esc(r.name)}</h2><p class="k">${r.left} left now</p><form data-form="stock"><input type="hidden" name="shoe" value="${esc(r.name)}">
@@ -408,13 +417,15 @@ document.addEventListener("submit",async e=>{
   try{
     if(type==="login"){
       $("#lerr").textContent="";
-      await signInWithEmailAndPassword(auth,d.email.trim(),d.password).catch(er=>{
+      await signInWithEmailAndPassword(auth,d.email.trim().toLowerCase(),d.password).catch(er=>{
         const m={"auth/invalid-credential":"Wrong email or password, or this user was not created in Firebase yet.",
           "auth/wrong-password":"Wrong password.","auth/user-not-found":"No user with this email. Add it in Firebase > Authentication > Users.",
           "auth/invalid-email":"That email address is not valid.","auth/operation-not-allowed":"Email/Password sign-in is not turned on in Firebase > Authentication > Sign-in method.",
           "auth/unauthorized-domain":"This website address is not authorised. Add it in Firebase > Authentication > Settings > Authorized domains.",
           "auth/network-request-failed":"No internet connection.","auth/too-many-requests":"Too many attempts. Wait a few minutes and try again."};
-        $("#lerr").textContent=(m[er.code]||"Sign-in failed.")+" ("+er.code+")"});
+        $("#lerr").style.color="";fails++;
+        $("#lerr").textContent=(m[er.code]||"Sign-in failed.")+" ("+er.code+")"+(er.code!=="auth/too-many-requests"&&fails>=2?" Tap Forgot password to set a new one instead of guessing.":"");
+        lock(er.code==="auth/too-many-requests"?120:fails>=3?30:8)});
       return;
     }
     if(type==="sale"){
