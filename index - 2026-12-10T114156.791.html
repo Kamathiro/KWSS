@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Keep Walking Shoes Shop</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1b2a41">
+<meta name="claude:search" content="Phone app for Keep Walking Shoes Shop. Record shoe sales, track customer credit and debts, manage stock and expenses, and see daily, weekly and monthly profit. Installable on Android like a shop till and credit book.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--road:#1b2a41;--road2:#2a3d5c;--sole:#ffc400;--bg:#eef1f4;--card:#fff;--tx:#18212e;--mu:#667085;--ln:#dde2e9;--in:#1e8e5a;--out:#c0362c}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:calc(78px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:5;background:var(--road);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 14px;display:flex;justify-content:space-between;align-items:center}
+header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:repeating-linear-gradient(90deg,var(--sole) 0 18px,transparent 18px 30px)}
+header h1{margin:0;font:800 19px/1.1 system-ui,sans-serif;letter-spacing:-.2px}
+header small{display:block;color:#aebbd0;font-weight:500;font-size:12px;margin-top:2px}
+header button{background:var(--road2);color:#fff;border:0;border-radius:10px;padding:8px 12px;font:inherit;font-size:13px}
+main{padding:14px;max-width:560px;margin:0 auto}
+h2{font-size:20px;margin:6px 0 12px;letter-spacing:-.2px}
+h3{font-size:15px;margin:0 0 8px}
+.card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px;border:1px solid var(--ln)}
+.hero{background:var(--road);color:#fff;border:0}
+.hero .big{font:800 36px/1.1 system-ui;letter-spacing:-1px;margin:2px 0}
+.hero small{color:#aebbd0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.grid .card{margin:0}
+.k{font-size:13px;color:var(--mu)} .v{font-size:21px;font-weight:800;letter-spacing:-.4px}
+.in{color:var(--in)} .out{color:var(--out)}
+.chips{display:flex;gap:8px;margin-bottom:12px}
+.chips button{flex:1;padding:10px;border-radius:999px;border:1.5px solid var(--ln);background:#fff;font:inherit;font-weight:600;color:var(--mu)}
+.chips .on{background:var(--road);border-color:var(--road);color:#fff}
+label{display:block;font-size:13px;color:var(--mu);margin:12px 0 4px;font-weight:600}
+input,select{width:100%;padding:14px;border:1.5px solid var(--ln);border-radius:12px;font:inherit;background:#fff;color:var(--tx)}
+input:focus,select:focus,button:focus-visible{outline:3px solid var(--sole);outline-offset:1px;border-color:var(--road)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn{width:100%;margin-top:16px;padding:16px;border:0;border-radius:14px;background:var(--sole);color:#2b2100;font:800 17px system-ui;cursor:pointer}
+.btn.dark{background:var(--road);color:#fff}
+.btn.sm{width:auto;margin:0;padding:10px 14px;font-size:14px;border-radius:10px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--ln)}
+.row:last-child{border-bottom:0}
+.row b{font-weight:700}.row small{color:var(--mu);display:block}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px;background:#e3f4ec;color:var(--in)}
+.tag.bad{background:#fbe6e4;color:var(--out)}
+.x{background:none;border:0;color:var(--mu);font-size:20px;padding:4px 8px}
+.empty{text-align:center;color:var(--mu);padding:22px 10px}
+.calc{margin-top:12px;padding:12px;border-radius:12px;background:var(--bg);font-weight:700;display:flex;justify-content:space-between}
+details summary{list-style:none;cursor:pointer}details summary::-webkit-details-marker{display:none}
+details .more{margin-top:10px;padding-top:6px;border-top:1px dashed var(--ln);font-size:14px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#fff;border-top:1px solid var(--ln);padding-bottom:env(safe-area-inset-bottom);z-index:6}
+nav button{flex:1;background:none;border:0;padding:8px 0 7px;font:600 11px system-ui;color:var(--mu)}
+nav button span{display:block;font-size:22px;line-height:1.2}
+nav .on{color:var(--road)} nav .on span{filter:none;transform:translateY(-1px)}
+nav .on::before{content:"";display:block;height:3px;width:28px;background:var(--sole);margin:-8px auto 7px;border-radius:0 0 3px 3px}
+.sheet{position:fixed;inset:0;background:#0007;z-index:20;display:flex;align-items:flex-end}
+.sheet>div{background:#fff;width:100%;max-width:560px;margin:0 auto;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+#login{min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:24px;max-width:420px;margin:auto}
+#login .logo{width:76px;height:76px;border-radius:20px;margin-bottom:14px}
+#login h1{font-size:30px;line-height:1.05;margin:0 0 6px;letter-spacing:-1px}
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--road);color:#fff;padding:12px 18px;border-radius:12px;z-index:30;display:none;max-width:90%;text-align:center}
+.err{color:var(--out);font-weight:600;margin-top:10px}
+</style>
+</head>
+<body>
+<div id="login" hidden>
+  <img class="logo" src="icon-192.png" alt="">
+  <h1>Keep Walking<br>Shoes Shop</h1>
+  <p class="k">Sign in to open your shop records.</p>
+  <form data-form="login">
+    <label>Email</label><input name="email" type="email" autocomplete="username" required>
+    <label>Password</label><input name="password" type="password" autocomplete="current-password" required>
+    <button class="btn" type="submit">Sign in</button>
+    <div class="err" id="lerr"></div>
+  </form>
+</div>
+
+<div id="app" hidden>
+  <header><div><h1>Keep Walking Shoes Shop</h1><small id="sub"></small></div><button data-act="logout">Sign out</button></header>
+  <main id="main"></main>
+  <nav id="nav"></nav>
+</div>
+<div id="toast"></div>
+
+<script type="module">
+import cfg from "./firebase-config.js";
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,addDoc,deleteDoc,doc,onSnapshot} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const KSh=n=>"KSh "+Math.round(n||0).toLocaleString("en-KE");
+const iso=d=>new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const today=()=>iso(new Date());
+const sum=(a,f)=>a.reduce((t,x)=>t+(+f(x)||0),0);
+const newest=a=>[...a].sort((x,y)=>y.ts-x.ts);
+const key=s=>String(s).trim().toLowerCase();
+const fmtDate=d=>new Date(d+"T00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short"});
+function toast(t){const e=$("#toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",2600)}
+
+let db,auth,tab="home",period="today",started=false;
+const S={sales:[],pay:[],stock:[],exp:[]};
+const COL={sales:"sales",pay:"payments",stock:"stock",exp:"expenses"};
+
+if(cfg.apiKey.startsWith("PASTE")){
+  $("#login").hidden=false;$("#lerr").textContent="Setup needed: paste your Firebase config into firebase-config.js.";
+}else{
+  const app=initializeApp(cfg);
+  auth=getAuth(app);
+  db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
+  onAuthStateChanged(auth,u=>{
+    $("#login").hidden=!!u;$("#app").hidden=!u;
+    if(u&&!started){started=true;for(const k in COL)onSnapshot(collection(db,COL[k]),s=>{S[k]=s.docs.map(d=>({id:d.id,...d.data()}));
+      if(!document.activeElement?.closest("#main form"))render()});render()}
+  });
+}
+const add=(k,data)=>addDoc(collection(db,COL[k]),{...data,ts:Date.now()});
+
+/* ---------- derived data ---------- */
+function from(){const d=new Date();if(period==="week")d.setDate(d.getDate()-6);if(period==="month")d.setDate(1);return iso(d)}
+function customers(){
+  const m={};
+  const get=n=>m[key(n)]??={name:n.trim(),phone:"",debt:0,paid:0,sales:[],pays:[]};
+  for(const s of S.sales)if(s.customer){const c=get(s.customer);c.debt+=s.qty*s.sell;c.paid+=s.paid;if(s.phone)c.phone=s.phone;c.sales.push(s)}
+  for(const p of S.pay){const c=get(p.customer);c.paid+=p.amount;c.pays.push(p)}
+  return Object.values(m).map(c=>({...c,bal:c.debt-c.paid})).sort((a,b)=>b.bal-a.bal);
+}
+function stockRows(){
+  const m={};
+  for(const s of [...S.stock].sort((a,b)=>a.ts-b.ts)){const r=m[key(s.shoe)]??={name:s.shoe,in:0,out:0,buy:0};r.in+=s.qty;r.buy=s.buy}
+  for(const s of S.sales){const r=m[key(s.shoe)];if(r)r.out+=s.qty}
+  return Object.values(m).map(r=>({...r,left:r.in-r.out})).sort((a,b)=>a.left-b.left);
+}
+
+/* ---------- views ---------- */
+const NAV=[["home","🏠","Home"],["sell","👟","Sell"],["debts","📒","Debts"],["stock","📦","Stock"],["exp","🧾","Expenses"]];
+const views={
+home(){
+  const f=from(),t=today(),inR=x=>x.date>=f&&x.date<=t;
+  const sales=S.sales.filter(inR),pays=S.pay.filter(inR),exps=S.exp.filter(inR);
+  const total=sum(sales,s=>s.qty*s.sell),cost=sum(sales,s=>s.qty*s.buy),exp=sum(exps,e=>e.amount);
+  const cash=sum(sales,s=>s.paid)+sum(pays,p=>p.amount);
+  const owed=sum(customers(),c=>Math.max(c.bal,0)),profit=total-cost-exp;
+  const names={today:"Today",week:"Last 7 days",month:"This month"};
+  return `<div class="chips">${Object.keys(names).map(k=>`<button data-act="period" data-v="${k}" class="${period===k?"on":""}">${k==="week"?"7 days":names[k]}</button>`).join("")}</div>
+  <div class="card hero"><small>${names[period]} profit</small><div class="big">${profit<0?"−":""}${KSh(Math.abs(profit))}</div><small>Shoes sold ${KSh(total)} − cost ${KSh(cost)} − expenses ${KSh(exp)}</small></div>
+  <div class="grid">
+   <div class="card"><div class="k">Sales</div><div class="v">${KSh(total)}</div></div>
+   <div class="card"><div class="k">Cash received</div><div class="v in">${KSh(cash)}</div></div>
+   <div class="card"><div class="k">Expenses</div><div class="v">${KSh(exp)}</div></div>
+   <div class="card"><div class="k">Customers owe (all time)</div><div class="v out">${KSh(owed)}</div></div>
+  </div>
+  <button class="btn" data-act="go" data-v="sell">Record a sale</button>`;
+},
+sell(){
+  const stock=stockRows(),recent=newest(S.sales.filter(s=>s.date===today()));
+  return `<h2>Record a sale</h2>
+  <form class="card" data-form="sale" id="sf">
+   <label>Shoe</label><input name="shoe" list="shoes" placeholder="e.g. Nike Air" required autocomplete="off">
+   <datalist id="shoes">${stock.map(r=>`<option value="${esc(r.name)}">`).join("")}</datalist>
+   <div class="two"><div><label>Quantity</label><input name="qty" type="number" inputmode="numeric" min="1" value="1" required></div>
+   <div><label>Buying price</label><input name="buy" type="number" inputmode="numeric" min="0" placeholder="0"></div></div>
+   <label>Selling price (each)</label><input name="sell" type="number" inputmode="numeric" min="0" required>
+   <label>Amount paid now (leave empty if paid in full)</label><input name="paid" type="number" inputmode="numeric" min="0">
+   <div class="two"><div><label>Customer name</label><input name="customer" placeholder="Needed for credit"></div>
+   <div><label>Phone</label><input name="phone" type="tel" inputmode="tel"></div></div>
+   <div class="calc"><span id="ctot">Total KSh 0</span><span id="cbal"></span></div>
+   <button class="btn" type="submit">Save sale</button>
+  </form>
+  <h3>Today's sales</h3><div class="card">${recent.length?recent.map(s=>`<div class="row"><div><b>${esc(s.shoe)} × ${s.qty}</b><small>${esc(s.customer||"Walk-in")}${s.paid<s.qty*s.sell?" · owes "+KSh(s.qty*s.sell-s.paid):""}</small></div><div><b>${KSh(s.qty*s.sell)}</b><button class="x" data-act="del" data-k="sales" data-id="${s.id}" aria-label="Delete">×</button></div></div>`).join(""):`<div class="empty">No sales yet today.</div>`}</div>`;
+},
+debts(){
+  const cs=customers(),owing=cs.filter(c=>c.bal>0),clear=cs.filter(c=>c.bal<=0);
+  const card=c=>`<details class="card"><summary><div class="row" style="border:0;padding:0"><div><b>${esc(c.name)}</b><small>${esc(c.phone||"No phone")}</small></div><div style="text-align:right"><b class="${c.bal>0?"out":"in"}">${KSh(Math.max(c.bal,0))}</b><br><span class="tag ${c.bal>0?"bad":""}">${c.bal>0?"Still owing":"Cleared"}</span></div></div></summary>
+   <div class="more">${c.sales.map(s=>`<div class="row"><span>${fmtDate(s.date)} · ${esc(s.shoe)} × ${s.qty}</span><span>${KSh(s.qty*s.sell)}</span></div>`).join("")}
+   ${c.pays.map(p=>`<div class="row"><span class="in">${fmtDate(p.date)} · Payment</span><span class="in">− ${KSh(p.amount)}<button class="x" data-act="del" data-k="pay" data-id="${p.id}" aria-label="Delete">×</button></span></div>`).join("")}
+   <div style="display:flex;gap:8px;margin-top:10px">${c.bal>0?`<button class="btn sm" data-act="payin" data-c="${esc(c.name)}" data-bal="${c.bal}">Receive payment</button>`:""}${c.phone?`<a class="btn sm dark" style="text-decoration:none" href="tel:${esc(c.phone)}">Call</a>`:""}</div></div></details>`;
+  return `<h2>Customer debts</h2>
+  <div class="card hero"><small>Total owed to the shop</small><div class="big">${KSh(sum(owing,c=>c.bal))}</div><small>${owing.length} customer${owing.length===1?"":"s"} still owing</small></div>
+  ${owing.map(card).join("")||`<div class="card empty">Nobody owes the shop. Credit sales appear here when you add a customer name on a sale.</div>`}
+  ${clear.length?`<h3>Cleared</h3>${clear.map(card).join("")}`:""}`;
+},
+stock(){
+  const rows=stockRows(),recent=newest(S.stock).slice(0,6);
+  return `<h2>Stock</h2>
+  <form class="card" data-form="stock">
+   <h3>Add shoes bought</h3>
+   <label>Shoe</label><input name="shoe" list="shoes2" required autocomplete="off"><datalist id="shoes2">${rows.map(r=>`<option value="${esc(r.name)}">`).join("")}</datalist>
+   <div class="two"><div><label>Quantity</label><input name="qty" type="number" inputmode="numeric" min="1" required></div>
+   <div><label>Buying price (each)</label><input name="buy" type="number" inputmode="numeric" min="0" required></div></div>
+   <button class="btn dark" type="submit">Add to stock</button>
+  </form>
+  <h3>In the shop now</h3>
+  <div class="card">${rows.length?rows.map(r=>`<div class="row"><div><b>${esc(r.name)}</b><small>Bought ${r.in} · sold ${r.out} · cost ${KSh(r.buy)}</small></div><span class="tag ${r.left<=2?"bad":""}">${r.left} left</span></div>`).join(""):`<div class="empty">No stock added yet.</div>`}</div>
+  ${recent.length?`<h3>Recently added</h3><div class="card">${recent.map(s=>`<div class="row"><span>${fmtDate(s.date)} · ${esc(s.shoe)} × ${s.qty}</span><span>${KSh(s.buy)}<button class="x" data-act="del" data-k="stock" data-id="${s.id}" aria-label="Delete">×</button></span></div>`).join("")}</div>`:""}`;
+},
+exp(){
+  const list=newest(S.exp).slice(0,30);
+  return `<h2>Expenses</h2>
+  <form class="card" data-form="exp">
+   <label>Type</label><select name="type"><option>Rent</option><option>Transport</option><option>Electricity</option><option>Wages</option><option>Other</option></select>
+   <label>Amount</label><input name="amount" type="number" inputmode="numeric" min="1" required>
+   <label>Note (optional)</label><input name="note">
+   <button class="btn dark" type="submit">Save expense</button>
+  </form>
+  <h3>Recent expenses</h3><div class="card">${list.length?list.map(e=>`<div class="row"><div><b>${esc(e.type)}</b><small>${fmtDate(e.date)}${e.note?" · "+esc(e.note):""}</small></div><div><b>${KSh(e.amount)}</b><button class="x" data-act="del" data-k="exp" data-id="${e.id}" aria-label="Delete">×</button></div></div>`).join(""):`<div class="empty">No expenses recorded.</div>`}</div>`;
+}};
+
+function render(){
+  if(!started)return;
+  $("#sub").textContent=new Date().toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"});
+  $("#nav").innerHTML=NAV.map(([k,i,l])=>`<button data-act="go" data-v="${k}" class="${tab===k?"on":""}"><span>${i}</span>${l}</button>`).join("");
+  $("#main").innerHTML=views[tab]();
+}
+
+/* ---------- events ---------- */
+function sheet(html){const s=document.createElement("div");s.className="sheet";s.innerHTML=`<div>${html}</div>`;s.onclick=e=>{if(e.target===s)s.remove()};document.body.append(s);return s}
+
+document.addEventListener("click",async e=>{
+  const b=e.target.closest("[data-act]");if(!b)return;
+  const a=b.dataset.act;
+  if(a==="go"){tab=b.dataset.v;render();scrollTo(0,0)}
+  else if(a==="period"){period=b.dataset.v;render()}
+  else if(a==="logout"){signOut(auth)}
+  else if(a==="del"){if(confirm("Delete this record?"))deleteDoc(doc(db,COL[b.dataset.k],b.dataset.id)).catch(()=>toast("Could not delete"))}
+  else if(a==="payin"){
+    const name=b.dataset.c,bal=+b.dataset.bal;
+    const s=sheet(`<h2>Payment from ${esc(name)}</h2><p class="k">Balance: ${KSh(bal)}</p><form data-form="payment"><input type="hidden" name="customer" value="${esc(name)}">
+     <label>Amount received</label><input name="amount" type="number" inputmode="numeric" min="1" value="${bal}" required>
+     <label>Date</label><input name="date" type="date" value="${today()}" required>
+     <button class="btn" type="submit">Save payment</button></form>`);
+    s.querySelector("input[name=amount]").select();
+  }
+});
+
+document.addEventListener("input",e=>{
+  const f=e.target.closest("#sf");if(!f)return;
+  if(e.target.name==="shoe"){const r=stockRows().find(r=>key(r.name)===key(e.target.value));if(r&&!f.buy.value)f.buy.value=r.buy}
+  const t=(+f.qty.value||0)*(+f.sell.value||0),p=f.paid.value===""?t:+f.paid.value;
+  $("#ctot").textContent="Total "+KSh(t);
+  $("#cbal").textContent=t-p>0?"Owes "+KSh(t-p):"";
+  $("#cbal").className=t-p>0?"out":"";
+});
+
+document.addEventListener("submit",async e=>{
+  const f=e.target.closest("[data-form]");if(!f)return;
+  e.preventDefault();
+  const type=f.dataset.form,d=Object.fromEntries(new FormData(f));
+  try{
+    if(type==="login"){
+      $("#lerr").textContent="";
+      await signInWithEmailAndPassword(auth,d.email.trim(),d.password).catch(er=>{
+        const m={"auth/invalid-credential":"Wrong email or password, or this user was not created in Firebase yet.",
+          "auth/wrong-password":"Wrong password.","auth/user-not-found":"No user with this email. Add it in Firebase > Authentication > Users.",
+          "auth/invalid-email":"That email address is not valid.","auth/operation-not-allowed":"Email/Password sign-in is not turned on in Firebase > Authentication > Sign-in method.",
+          "auth/unauthorized-domain":"This website address is not authorised. Add it in Firebase > Authentication > Settings > Authorized domains.",
+          "auth/network-request-failed":"No internet connection.","auth/too-many-requests":"Too many attempts. Wait a few minutes and try again."};
+        $("#lerr").textContent=(m[er.code]||"Sign-in failed.")+" ("+er.code+")"});
+      return;
+    }
+    if(type==="sale"){
+      const qty=+d.qty,sell=+d.sell,total=qty*sell,paid=d.paid===""?total:+d.paid;
+      if(paid<total&&!d.customer.trim())return toast("Add the customer's name for credit sales");
+      add("sales",{date:today(),shoe:d.shoe.trim(),qty,buy:+d.buy||0,sell,paid:Math.min(paid,total),customer:d.customer.trim(),phone:d.phone.trim()});
+      toast("Sale saved");
+    }
+    if(type==="payment"){add("pay",{date:d.date,customer:d.customer,amount:+d.amount});document.querySelector(".sheet")?.remove();toast("Payment saved")}
+    if(type==="stock"){add("stock",{date:today(),shoe:d.shoe.trim(),qty:+d.qty,buy:+d.buy});toast("Stock added")}
+    if(type==="exp"){add("exp",{date:today(),type:d.type,amount:+d.amount,note:d.note.trim()});toast("Expense saved")}
+    document.activeElement?.blur();render();
+  }catch(err){toast("Could not save. Try again.")}
+});
+</script>
+</body>
+</html>
