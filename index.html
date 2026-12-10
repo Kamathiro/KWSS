@@ -253,7 +253,13 @@ document.addEventListener("submit",async e=>{
   try{
     if(type==="login"){
       $("#lerr").textContent="";
-      await signInWithEmailAndPassword(auth,d.email.trim(),d.password).catch(()=>{$("#lerr").textContent="Wrong email or password. Check and try again."});
+      await signInWithEmailAndPassword(auth,d.email.trim(),d.password).catch(er=>{
+        const m={"auth/invalid-credential":"Wrong email or password, or this user was not created in Firebase yet.",
+          "auth/wrong-password":"Wrong password.","auth/user-not-found":"No user with this email. Add it in Firebase > Authentication > Users.",
+          "auth/invalid-email":"That email address is not valid.","auth/operation-not-allowed":"Email/Password sign-in is not turned on in Firebase > Authentication > Sign-in method.",
+          "auth/unauthorized-domain":"This website address is not authorised. Add it in Firebase > Authentication > Settings > Authorized domains.",
+          "auth/network-request-failed":"No internet connection.","auth/too-many-requests":"Too many attempts. Wait a few minutes and try again."};
+        $("#lerr").textContent=(m[er.code]||"Sign-in failed.")+" ("+er.code+")"});
       return;
     }
     if(type==="sale"){
