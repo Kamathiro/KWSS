@@ -1,0 +1,16 @@
+{
+  "name": "Keep Walking Shoes Shop",
+  "short_name": "Keep Walking",
+  "description": "Sales, stock, customer debts and profit for Keep Walking Shoes Shop",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1b2a41",
+  "theme_color": "#1b2a41",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
