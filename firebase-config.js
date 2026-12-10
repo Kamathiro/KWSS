@@ -5,5 +5,6 @@ export default {
   projectId: "keepwalkingshoesshop-dd234",
   storageBucket: "keepwalkingshoesshop-dd234.firebasestorage.app",
   messagingSenderId: "319688858245",
-  appId: "1:319688858245:web:c32301b07b10ad1ce327ec"
+  appId: "1:319688858245:web:c32301b07b10ad1ce327ec",
+  ownerEmail: "wanjohisteve85@gmail.com"
 };
