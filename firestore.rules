@@ -1,0 +1,24 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function hasProfile() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
+    function profile() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function isOwner() {
+      return signedIn() && (request.auth.token.email == "wanjohisteve85@gmail.com"
+        || (hasProfile() && profile().active == true && profile().role == "owner"));
+    }
+    function isManager() { return isOwner() || (hasProfile() && profile().active == true && profile().role == "manager"); }
+    function isStaff() { return isOwner() || (hasProfile() && profile().active == true); }
+
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isOwner());
+      allow write: if isOwner();
+    }
+    match /sales/{id}    { allow read, create: if isStaff(); allow update, delete: if isManager(); }
+    match /payments/{id} { allow read, create: if isStaff(); allow update, delete: if isManager(); }
+    match /stock/{id}    { allow read: if isStaff(); allow create, update, delete: if isManager(); }
+    match /shoes/{id}    { allow read: if isStaff(); allow create, update, delete: if isManager(); }
+    match /expenses/{id} { allow read, write: if isManager(); }
+  }
+}
