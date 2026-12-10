@@ -1,9 +1,9 @@
-// Paste your Firebase web app config here (Firebase Console > Project settings > Your apps > Web app).
+// Firebase web app config for Keep Walking Shoes Shop.
 export default {
-  apiKey: "PASTE_API_KEY",
-  authDomain: "PASTE_PROJECT_ID.firebaseapp.com",
-  projectId: "PASTE_PROJECT_ID",
-  storageBucket: "PASTE_PROJECT_ID.appspot.com",
-  messagingSenderId: "PASTE_SENDER_ID",
-  appId: "PASTE_APP_ID"
+  apiKey: "AIzaSyCgM1NhXKP3Ct8qvAuPmEYIvgIgJdy9kzU",
+  authDomain: "keepwalkingshoesshop-dd234.firebaseapp.com",
+  projectId: "keepwalkingshoesshop-dd234",
+  storageBucket: "keepwalkingshoesshop-dd234.firebasestorage.app",
+  messagingSenderId: "319688858245",
+  appId: "1:319688858245:web:c32301b07b10ad1ce327ec"
 };
