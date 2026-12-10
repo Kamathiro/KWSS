@@ -1,4 +1,4 @@
-const V = "kws-v9";
+const V = "kws-v10";
 const SHELL = ["./", "index.html", "firebase-config.js", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", e => {

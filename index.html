@@ -120,7 +120,8 @@ input[type=file]{padding:10px}
     <button class="btn dark" type="button" data-act="forgot" style="margin-top:10px">Forgot password? Email me a reset link</button>
     <div class="err" id="lerr"></div>
   </form>
-  <p class="k" style="margin-top:18px">Version 9</p>
+  <p class="k" style="margin-top:18px">Need help signing in?<br><b>ICT support:</b> <a href="mailto:wanjohisteve85@gmail.com?subject=Keep%20Walking%20Shoes%20Shop%20support" style="color:var(--road);font-weight:700">wanjohisteve85@gmail.com</a></p>
+  <p class="k" style="margin-top:6px">Version 10</p>
 </div>
 
 <div id="app" hidden>
@@ -258,7 +259,10 @@ more(){
   let bk="";try{bk=localStorage.getItem("kws_bk")||""}catch{}
   return `<h2>More</h2><div class="card"><div class="row"><div><b>${esc(me.name)}</b><small>${esc(me.email)}</small></div><span class="tag">${me.role}</span></div></div>
   ${can("backup")?`<div class="card"><h3>Backup to Excel</h3><p class="k">One Excel file with sales, payments, customer balances, stock, expenses and deleted records. Download it every week and keep it safe.</p><p class="k"><b>Last backup:</b> ${bk?fmtDate(bk):"never"}</p><button class="btn dark" data-act="backup">Download Excel backup</button></div>`:""}
-  ${can("team")?teamHTML():""}`;
+  ${can("team")?teamHTML():""}
+  <div class="card"><h3>🛠️ ICT support</h3><p class="k" style="margin:0 0 10px">Problem with the app, a login, or lost records? Contact:</p>
+   <div class="row" style="border:0;padding:0"><div><b>Steve Wanjohi</b><small>wanjohisteve85@gmail.com</small></div></div>
+   <a class="btn dark" style="display:block;text-align:center;text-decoration:none" href="mailto:wanjohisteve85@gmail.com?subject=Keep%20Walking%20Shoes%20Shop%20support&body=Hello%20ICT%20support%2C%0A%0AMy%20name%3A%20${encodeURIComponent(me.name)}%0AMy%20problem%3A%20">Email ICT support</a></div>`;
 },
 home(){
   const f=from(),t=today(),inR=x=>x.date>=f&&x.date<=t;
