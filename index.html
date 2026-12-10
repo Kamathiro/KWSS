@@ -153,8 +153,8 @@ const fmtDate=d=>new Date(d+"T00:00").toLocaleDateString("en-GB",{day:"numeric",
 function toast(t){const e=$("#toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",2600)}
 
 let db,auth,tab="home",period="today",started=false,me=null,unsubs=[],sf="all",lf="all",lu="all",lv="act";
-const S={logs:[],sales:[],pay:[],stock:[],exp:[],users:[],shoes:[]},V={sales:[],pay:[],stock:[],exp:[]},pend={};
-const COL={sales:"sales",pay:"payments",stock:"stock",exp:"expenses",shoes:"shoes"};
+const S={close:[],logs:[],sales:[],pay:[],stock:[],exp:[],users:[],shoes:[]},V={sales:[],pay:[],stock:[],exp:[]},pend={};
+const COL={sales:"sales",pay:"payments",stock:"stock",exp:"expenses",shoes:"shoes",close:"closings"};
 
 if(cfg.apiKey.startsWith("PASTE")){
   $("#login").hidden=false;$("#lerr").textContent="Setup needed: paste your Firebase config into firebase-config.js.";
@@ -180,7 +180,7 @@ if(cfg.apiKey.startsWith("PASTE")){
     },e=>deny("Cannot read your profile ("+e.code+"). The owner must publish the new Firestore rules.")));
   });
 }
-const KN={sales:"Sale",pay:"Payment",stock:"Stock",exp:"Expense",shoes:"Shoe",user:"User"};
+const KN={sales:"Sale",pay:"Payment",stock:"Stock",exp:"Expense",close:"Day close",shoes:"Shoe",user:"User"};
 const sm=x=>[x.shoe||x.name||x.customer||x.type||"",x.qty?"× "+x.qty:"",x.amount?KSh(x.amount):x.sell?KSh(x.sell*(x.qty||1)):"",x.customer&&x.shoe?"("+x.customer+")":""].filter(Boolean).join(" ");
 const logAct=(action,kind,detail)=>{try{return addDoc(collection(db,"logs"),{ts:Date.now(),by:me.name,byEmail:me.email,role:me.role,action,kind,detail:detail||""}).catch(()=>{})}catch{}};
 const FIELDS={sales:[["date","Date","date"],["shoe","Shoe","text"],["qty","Pairs","number"],["sell","Selling price (each)","number"],["paid","Amount paid","number"],["customer","Customer","text"],["due","Pay balance by","date"]],pay:[["date","Date","date"],["customer","Customer","text"],["amount","Amount","number"]],stock:[["date","Date","date"],["shoe","Shoe","text"],["qty","Pairs","number"],["buy","Buying price","number"]],exp:[["date","Date","date"],["type","Type","text"],["amount","Amount","number"],["note","Note","text"]]};
@@ -197,7 +197,7 @@ function status(){const p=Object.values(pend).some(Boolean);
 addEventListener("online",status);addEventListener("offline",status);
 function begin(){
   started=true;$("#login").hidden=true;$("#login").style.display="none";$("#app").hidden=false;
-  const ks=["sales","pay","stock","shoes"];if(can("exp"))ks.push("exp");
+  const ks=["sales","pay","stock","shoes"];if(can("exp"))ks.push("exp");if(can("edit"))ks.push("close");
   for(const k of ks)unsubs.push(onSnapshot(collection(db,COL[k]),{includeMetadataChanges:true},sn=>{
     const all=sn.docs.map(d=>({id:d.id,...d.data()}));S[k]=all.filter(x=>!x.void);V[k]=all.filter(x=>x.void);
     pend[k]=sn.metadata.hasPendingWrites;status();if(!typing())render()},er=>toast("Cannot load data ("+er.code+"). Check the Firestore rules.")));
@@ -234,6 +234,24 @@ const teamHTML=()=>`<div class="card"><h3>Add a team member</h3><form data-form=
 
 /* ---------- derived data ---------- */
 function from(){const d=new Date();if(period==="week")d.setDate(d.getDate()-6);if(period==="month")d.setDate(1);return iso(d)}
+const LOW=3;
+const wa=(ph,t)=>{let n=String(ph||"").replace(/\D/g,"");if(n.startsWith("0"))n="254"+n.slice(1);else if(n.length===9)n="254"+n;return "https://wa.me/"+n+"?text="+encodeURIComponent(t)};
+const remind=c=>`Hello ${c.name}, a friendly reminder from Keep Walking Shoes Shop. Your balance is ${KSh(c.bal)}${c.due?", promised by "+fmtDate(c.due):""}. Please pay by M-Pesa or at the shop. Thank you!`;
+const stmt=c=>`Keep Walking Shoes Shop - statement for ${c.name}\n`+c.sales.map(s=>`${fmtDate(s.date)} ${s.shoe} x${s.qty}: ${KSh(s.qty*s.sell)}`+(s.paid?` (deposit ${KSh(s.paid)})`:"")).join("\n")+"\n"+c.pays.filter(p=>(p.status||"cleared")==="cleared").map(p=>`${fmtDate(p.date)} payment: ${KSh(p.amount)}`).join("\n")+`\nPaid ${KSh(c.paid)} of ${KSh(c.debt)}. Balance: ${KSh(Math.max(c.bal,0))}`;
+function toolsHTML(){
+  const td=today(),col=sum(S.sales.filter(x=>x.date===td),x=>x.paid)+sum(S.pay.filter(p=>p.date===td&&(p.status||"cleared")==="cleared"),p=>p.amount);
+  const d30=iso(new Date(Date.now()-30*864e5)),bs={},us={},rows=stockRows();
+  S.sales.filter(x=>x.date>=d30).forEach(x=>{(bs[key(x.shoe)]??={n:x.shoe,q:0}).q+=x.qty;const u=us[x.by||"?"]??={n:0,t:0,d:0};u.n++;u.t+=x.qty*x.sell});
+  Object.keys(V).forEach(k=>V[k].forEach(x=>{if(x.voidAt>=Date.now()-30*864e5)(us[x.voidBy||"?"]??={n:0,t:0,d:0}).d++}));
+  const best=Object.values(bs).sort((a,b)=>b.q-a.q).slice(0,5),slow=rows.filter(r=>r.left>0&&!bs[key(r.name)]).slice(0,6),low=rows.filter(r=>r.left>0&&r.left<=LOW);
+  const cl=newest(S.close).slice(0,5),L=(a,f)=>a.length?a.map(f).join(""):`<small>None</small>`;
+  return `<div class="card"><h3>🧮 Close the day</h3><p class="k" style="margin:0 0 8px">Expected today (sales + cleared payments): <b>${KSh(col)}</b></p>
+  <form data-form="close"><input type="hidden" name="expected" value="${col}"><label>Cash counted</label><input name="cash" type="number" min="0" inputmode="numeric" required><label>M-Pesa / bank received</label><input name="mpesa" type="number" min="0" inputmode="numeric" value="0"><label>Note (optional)</label><input name="note"><button class="btn dark" type="submit">Save day close</button></form>
+  ${cl.map(c=>`<div class="row"><span>${fmtDate(c.date)} · ${esc(c.by||"")}</span><b class="${c.diff<0?"out":"in"}">${c.diff===0?"Balanced ✔":(c.diff>0?"+":"")+KSh(c.diff)}</b></div>`).join("")}</div>
+  <div class="card"><h3>📊 Last 30 days</h3><b>🏆 Best sellers</b>${L(best,b=>`<div class="row"><span>${esc(b.n)}</span><span>${b.q} pairs</span></div>`)}
+  <b>🐌 Not sold in 30 days</b>${L(slow,r=>`<div class="row"><span>${esc(r.name)}</span><span>${r.left} left</span></div>`)}
+  <b>🟠 Low stock (${LOW} or fewer)</b>${L(low,r=>`<div class="row"><span>${esc(r.name)}</span><span class="out">${r.left} left</span></div>`)}
+  <b>👤 By staff</b>${L(Object.entries(us),([n,u])=>`<div class="row"><span>${esc(n)}</span><span>${u.n} sales · ${KSh(u.t)}${u.d>=3?` · <span class="out">⚠️ ${u.d} deletes</span>`:u.d?" · "+u.d+" deletes":""}</span></div>`)}</div>`}
 function customers(){
   const m={};
   const get=n=>m[key(n)]??={name:n.trim(),phone:"",debt:0,paid:0,pending:0,due:"",sales:[],pays:[]};
@@ -267,6 +285,7 @@ const views={
 more(){
   let bk="";try{bk=localStorage.getItem("kws_bk")||""}catch{}
   return `<h2>More</h2><div class="card"><div class="row"><div><b>${esc(me.name)}</b><small>${esc(me.email)}</small></div><span class="tag">${me.role}</span></div></div>
+  ${can("edit")?toolsHTML():""}
   ${can("backup")?`<div class="card"><h3>Backup to Excel</h3><p class="k">One Excel file with sales, payments, customer balances, stock, expenses and deleted records. Download it every week and keep it safe.</p><p class="k"><b>Last backup:</b> ${bk?fmtDate(bk):"never"}</p><button class="btn dark" data-act="backup">Download Excel backup</button></div>`:""}
   ${can("team")?teamHTML():""}
   <div class="card"><h3>🛠️ ICT support</h3><p class="k" style="margin:0 0 10px">Problem with the app, a login, or lost records? Contact:</p>
@@ -320,7 +339,7 @@ debts(){
    <div style="height:8px;background:#e6e9ef;border-radius:99px;overflow:hidden;margin:10px 0 4px"><div style="width:${pct}%;height:100%;background:var(--in)"></div></div><small>Paid ${KSh(c.paid)} of ${KSh(c.debt)} · ${pct}%${c.pending?" · ⏳ "+KSh(c.pending)+" awaiting approval":""}</small></summary>
    <div class="more">${c.sales.map(s=>`<div class="row"><span>${fmtDate(s.date)} · ${esc(s.shoe)} × ${s.qty}</span><span>${KSh(s.qty*s.sell)}</span></div>${s.paid>0?`<div class="row"><span class="in">${fmtDate(s.date)} · Deposit / paid at sale</span><span class="in">− ${KSh(s.paid)}</span></div>`:""}`).join("")}
    ${c.pays.map(p=>prow(p)).join("")}
-   <div style="display:flex;gap:8px;margin-top:10px">${avail>0?`<button class="btn sm" data-act="payin" data-c="${esc(c.name)}" data-bal="${avail}">Receive payment</button>`:""}${c.phone?`<a class="btn sm dark" style="text-decoration:none" href="tel:${esc(c.phone)}">Call</a>`:""}</div></div></details>`};
+   <div style="display:flex;gap:8px;margin-top:10px">${avail>0?`<button class="btn sm" data-act="payin" data-c="${esc(c.name)}" data-bal="${avail}">Receive payment</button>`:""}${c.phone?`<a class="btn sm dark" style="text-decoration:none" href="tel:${esc(c.phone)}">Call</a>`:""}${c.bal>0?`<a class="btn sm" style="text-decoration:none" target="_blank" href="${wa(c.phone,remind(c))}">💬 Remind</a>`:""}<a class="btn sm dark" style="text-decoration:none" target="_blank" href="${wa(c.phone,stmt(c))}">🧾 Statement</a></div></div></details>`};
   return `<h2>Customer debts</h2>
   <div class="card hero"><small>Total owed to the shop</small><div class="big">${KSh(sum(owing,c=>c.bal))}</div><small>${owing.length} customer${owing.length===1?"":"s"} still owing${over?" · "+over+" overdue":""}${pend.length?" · "+KSh(sum(pend,p=>p.amount))+" awaiting approval":""}</small></div>
   ${can("edit")&&pend.length?`<h3>⏳ Payments awaiting approval (${pend.length})</h3><div class="card">${pend.map(p=>prow(p,1)).join("")}</div>`:""}
@@ -368,24 +387,35 @@ function logsHTML(){
   const names=[...new Set([...L.map(l=>l.by),...added.map(x=>x.by),...del.map(x=>x.voidBy)].filter(Boolean))];
   const addT=added.filter(x=>x.ts>=t0),delT=del.filter(x=>x.voidAt>=t0),by={};
   addT.forEach(x=>(by[x.by]=by[x.by]||[0,0])[0]++);delT.forEach(x=>(by[x.voidBy]=by[x.voidBy]||[0,0])[1]++);
+  const flag=Object.entries(by).filter(([n,c])=>c[1]>=3).map(([n,c])=>"⚠️ "+esc(n)+" deleted "+c[1]+" today").join(" · ");
   const FL=[["all","All"],["Added","Added"],["Edited","Edited"],["Deleted","Deleted"],["Restored","Restored"],["user","Users"]];
   const VW=[["act","Activity"],["add","Added ("+added.length+")"],["del","Deleted ("+del.length+")"]];
   let body;
   if(lv==="add")body=added.filter(x=>lu==="all"||x.by===lu).slice(0,200).map(x=>`<div class="row"><div><b>${esc(KN[x.k])}: ${esc(sm(x))}</b><small>Added by ${esc(x.by||"?")} · ${x.ts?T(x.ts):""}${x.void?" · DELETED by "+esc(x.voidBy||""):""}${x.editAt?" · edited by "+esc(x.editBy||"")+" "+T(x.editAt):""}</small></div></div>`).join("")||`<div class="empty">No records.</div>`;
   else if(lv==="del")body=del.filter(x=>lu==="all"||x.voidBy===lu).slice(0,200).map(x=>`<div class="row"><div><b>${esc(KN[x.k])}: ${esc(sm(x))}</b><small>Added by ${esc(x.by||"?")} · deleted by ${esc(x.voidBy||"?")} · ${x.voidAt?T(x.voidAt):""}</small></div><button class="btn sm dark" data-act="restore" data-k="${x.k}" data-id="${x.id}">Restore</button></div>`).join("")||`<div class="empty">No deleted records.</div>`;
   else body=`<div class="chips" style="flex-wrap:wrap">${FL.map(([k,l])=>`<button data-act="lf" data-v="${k}" class="${lf===k?"on":""}">${l}</button>`).join("")}</div>`+`<div class="card" style="margin:0">`+(L.filter(l=>(lu==="all"||l.by===lu)&&(lf==="all"||(lf==="user"?l.kind==="user":l.action===lf))).slice(0,150).map(l=>`<div class="row"><div><b>${esc(l.action)} · ${esc(KN[l.kind]||l.kind)}</b><small>${esc(l.detail)}</small><small>${esc(l.by)} (${esc(l.role)}) · ${T(l.ts)}</small></div></div>`).join("")||`<div class="empty">No activity found.</div>`)+`</div>`;
-  return `<h2>Tracking</h2><div class="card"><b>Today: ${addT.length} added · ${delT.length} deleted</b><small>${Object.entries(by).map(([n,c])=>esc(n)+": "+c[0]+" added, "+c[1]+" deleted").join(" · ")||"Nothing yet"}</small></div>
+  return `<h2>Tracking</h2><div class="card"><b>Today: ${addT.length} added · ${delT.length} deleted</b><small>${Object.entries(by).map(([n,c])=>esc(n)+": "+c[0]+" added, "+c[1]+" deleted").join(" · ")||"Nothing yet"}</small>${flag?`<small class="out">${flag}</small>`:""}</div>
   <div class="chips">${VW.map(([k,l])=>`<button data-act="lv" data-v="${k}" class="${lv===k?"on":""}">${l}</button>`).join("")}</div>
   <select data-logu style="margin-bottom:12px"><option value="all">All users</option>${names.map(n=>`<option ${lu===n?"selected":""}>${esc(n)}</option>`).join("")}</select>
   ${lv==="act"?body:`<div class="card">${body}</div>`}`}
 
-function render(){
+let rqT;function render(){clearTimeout(rqT);rqT=setTimeout(renderNow,40)}
+function renderNow(){
   if(!started)return;
   if((tab==="exp"&&!can("exp"))||(tab==="logs"&&!can("logs")))tab="home";
   status();
-  $("#nav").innerHTML=NAV.filter(([k])=>(k!=="exp"||can("exp"))&&(k!=="logs"||can("logs"))).map(([k,i,l])=>`<button data-act="go" data-v="${k}" class="${tab===k?"on":""}"><span>${i}</span>${l}${k==="debts"&&can("edit")&&S.pay.some(p=>p.status==="pending")?" 🔴":""}</button>`).join("");
+  $("#nav").innerHTML=NAV.filter(([k])=>(k!=="exp"||can("exp"))&&(k!=="logs"||can("logs"))).map(([k,i,l])=>`<button data-act="go" data-v="${k}" class="${tab===k?"on":""}"><span>${i}</span>${l}${k==="debts"&&can("edit")&&S.pay.some(p=>p.status==="pending")?" 🔴":""}${k==="stock"&&stockRows().some(r=>r.left>0&&r.left<=LOW)?" 🟠":""}</button>`).join("");
   $("#main").innerHTML=views[tab]();
 }
+
+/* ---------- auto sync, auto update, idle sign-out ---------- */
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")render()});
+addEventListener("online",()=>{toast("Back online. Syncing…");render()});
+const ver=async()=>{try{navigator.serviceWorker?.getRegistration().then(r=>r?.update());const t=await(await fetch(location.pathname,{cache:"no-store"})).text();let h=0;for(let i=0;i<t.length;i+=5)h=(h*31+t.charCodeAt(i))|0;
+  if(window._v===undefined)window._v=h;else if(h!==window._v){if(!typing()&&!document.querySelector(".sheet"))location.reload();else toast("New version ready. It will load when you finish.")}}catch{}};
+ver();setInterval(ver,300000);
+let idle=Date.now();["click","keydown","touchstart"].forEach(ev=>addEventListener(ev,()=>idle=Date.now(),{passive:true}));
+setInterval(()=>{if(me&&Date.now()-idle>30*60000){toast("Signed out after 30 minutes of inactivity");signOut(auth)}},60000);
 
 /* ---------- events ---------- */
 function sheet(html){const s=document.createElement("div");s.className="sheet";s.innerHTML=`<div>${html}</div>`;s.onclick=e=>{if(e.target===s)s.remove()};document.body.append(s);return s}
@@ -522,6 +552,13 @@ document.addEventListener("submit",async e=>{
         updateDoc(doc(db,COL[k],id),{...u,editBy:me.name,editAt:Date.now()}).catch(()=>toast("Not allowed"));
         logAct("Edited",k,sm(r)+" | "+ch.join("; "));toast("Record updated")}
       document.querySelector(".sheet")?.remove();
+    }
+    if(type==="close"){
+      if(!can("edit"))return;
+      const ex=+d.expected,cn=(+d.cash||0)+(+d.mpesa||0);
+      if(f.dataset.busy)return;f.dataset.busy=1;
+      add("close",{date:today(),expected:ex,cash:+d.cash||0,mpesa:+d.mpesa||0,counted:cn,diff:cn-ex,note:(d.note||"").trim()});
+      toast(cn===ex?"Day closed. Balanced ✔":"Day closed. Difference "+KSh(cn-ex));
     }
     if(type==="shoeedit"){
       if(!can("stockEdit")||!(+d.price>0))return;
