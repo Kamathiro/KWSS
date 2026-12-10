@@ -105,6 +105,12 @@ nav .on::before{content:none}
 .soldout{position:absolute;z-index:2;top:16px;left:-34px;transform:rotate(-35deg);background:var(--out);color:#fff;font:800 11px system-ui;letter-spacing:.6px;padding:4px 38px}
 .pv{display:block;width:100%;max-height:220px;object-fit:cover;border-radius:14px;margin-top:8px}
 input[type=file]{padding:10px}
+.qa{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:8px;margin-bottom:12px}
+.qa button{background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:12px 4px;font:inherit;font-size:12px;font-weight:600;color:var(--tx)}.qa span{display:block;font-size:22px}
+.av{width:44px;height:44px;border-radius:50%;background:var(--road);color:#fff;display:grid;place-items:center;font-weight:700;position:relative}.av i{position:absolute;right:0;bottom:0;width:12px;height:12px;border-radius:50%;background:#aaa;border:2px solid var(--card)}.av i.on{background:var(--in)}
+.seg{display:flex;height:14px;border-radius:99px;overflow:hidden;margin:8px 0}
+body.dark{--bg:#10151d;--card:#1a2230;--tx:#e8edf3;--mu:#9aa6b8;--ln:#2b3445}
+body.dark .chips button,body.dark input,body.dark select,body.dark textarea{background:var(--card);color:var(--tx);border-color:var(--ln)}
 </style>
 </head>
 <body>
@@ -125,7 +131,7 @@ input[type=file]{padding:10px}
 </div>
 
 <div id="app" hidden>
-  <header><div><h1>Keep Walking Shoes Shop</h1><small id="sub"></small></div><button data-act="logout">Sign out</button></header>
+  <header><div><h1>Keep Walking Shoes Shop</h1><small id="sub"></small></div><span><button data-act="dark">🌙</button> <button data-act="logout">Sign out</button></span></header>
   <main id="main"></main>
   <nav id="nav"></nav>
   <button class="fab" data-act="calc" aria-label="Open calculator">🧮</button>
@@ -175,7 +181,7 @@ if(cfg.apiKey.startsWith("PASTE")){
       const d=snap.data();
       if(!d.active)return deny("Your account is switched off. Ask the owner.");
       const first=!me;me={...d,uid:u.uid};
-      if(first){const beat=()=>{if(document.visibilityState==="visible")updateDoc(ref,{lastSeen:Date.now()}).catch(()=>{})};beat();logAct("Opened app","user","");window._hb=setInterval(beat,60000);document.addEventListener("visibilitychange",beat);window._ui=setInterval(()=>{if(tab==="more"&&!typing())render()},30000)}
+      if(first){const beat=()=>{if(document.visibilityState==="visible"&&me?.role!=="ICT Support")updateDoc(ref,{lastSeen:Date.now()}).catch(()=>{})};beat();logAct("Opened app","user","");window._hb=setInterval(beat,60000);document.addEventListener("visibilitychange",beat);window._ui=setInterval(()=>{if((tab==="more"||tab==="home")&&!typing())render()},30000)}
       first?begin():render();
     },e=>deny("Cannot read your profile ("+e.code+"). The owner must publish the new Firestore rules.")));
   });
@@ -234,6 +240,39 @@ const teamHTML=()=>`<div class="card"><h3>Add a team member</h3><form data-form=
 
 /* ---------- derived data ---------- */
 function from(){const d=new Date();if(period==="week")d.setDate(d.getDate()-6);if(period==="month")d.setDate(1);return iso(d)}
+const ago=t=>{const m=Math.max(0,Math.round((Date.now()-t)/6e4));return m<1?"just now":m<60?m+" min ago":m<1440?Math.round(m/60)+" h ago":Math.round(m/1440)+" d ago"};
+function dashHTML(){
+  const td=today(),mf=td.slice(0,8)+"01",f=from(),inR=x=>x.date>=f&&x.date<=td,sales=S.sales.filter(inR),pays=S.pay.filter(inR),exps=S.exp.filter(inR);
+  const total=sum(sales,x=>x.qty*x.sell),cost=sum(sales,x=>x.qty*x.buy),exp=sum(exps,x=>x.amount),prof=can("profit"),cs=customers(),rows=stockRows(),ok=x=>(x.status||"cleared")==="cleared";
+  let goal=25000;try{goal=+localStorage.getItem("kws_goal")||25000}catch{}
+  const day=i=>iso(new Date(Date.now()-i*864e5)),vals=[6,5,4,3,2,1,0].map(i=>sum(S.sales.filter(x=>x.date===day(i)),x=>x.qty*x.sell));
+  const tS=vals[6],pct=Math.min(100,Math.round(tS/goal*100)),mx=Math.max(...vals,1),pts=vals.map((v,i)=>(i*10)+","+(30-v/mx*28)).join(" "),chg=vals[5]>0?Math.round((tS-vals[5])/vals[5]*100):null;
+  const ring=`<div class="card" style="display:flex;align-items:center;gap:14px" ${can("edit")?'data-act="goal"':""}><svg width="84" height="84" viewBox="0 0 84 84"><circle cx="42" cy="42" r="34" fill="none" stroke="var(--ln)" stroke-width="9"/><circle cx="42" cy="42" r="34" fill="none" stroke="${pct>=100?"var(--in)":"var(--sole)"}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(pct*2.137).toFixed(1)} 214" transform="rotate(-90 42 42)"/><text x="42" y="47" text-anchor="middle" font-size="16" font-weight="800" fill="currentColor">${pct}%</text></svg>
+   <div style="flex:1"><b>Today's target ${pct>=100?"🎉":""}</b><div class="k">${KSh(tS)} of ${KSh(goal)}</div>${can("edit")?"<small>Tap to change the target</small>":""}</div>
+   <div style="text-align:right"><svg width="64" height="34" viewBox="0 0 60 32"><polyline points="${pts}" fill="none" stroke="var(--in)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/></svg><div class="k ${chg!==null&&chg<0?"out":"in"}">${chg===null?"7 days":(chg>=0?"▲ ":"▼ ")+Math.abs(chg)+"%"}</div></div></div>`;
+  const d30=day(30),hr=Array(24).fill(0);S.sales.filter(x=>x.date>=d30&&x.ts).forEach(x=>hr[new Date(x.ts).getHours()]+=x.qty*x.sell);
+  const hm=Math.max(...hr,1),pk=hr.indexOf(Math.max(...hr)),H=[...Array(14).keys()].map(i=>i+7);
+  const hours=`<div class="card"><b>⏰ Busiest hours</b><div style="display:flex;align-items:flex-end;gap:3px;height:70px;margin-top:10px">${H.map(h=>`<div style="flex:1;height:${Math.max(3,hr[h]/hm*100)}%;background:${h===pk?"var(--sole)":"var(--road2)"};border-radius:4px 4px 0 0"></div>`).join("")}</div><div style="display:flex;justify-content:space-between" class="k"><span>7am</span><span>1pm</span><span>8pm</span></div>${hr[pk]?`<small>Peak: ${pk%12||12}${pk<12?"am":"pm"} (last 30 days)</small>`:""}</div>`;
+  const tot3=Math.max(cost+exp+Math.max(total-cost-exp,0),1),p1=Math.max(total-cost-exp,0)/tot3*100,p2=p1+cost/tot3*100;
+  const donut=prof&&total?`<div class="card" style="display:flex;align-items:center;gap:14px"><div style="width:84px;height:84px;border-radius:50%;background:conic-gradient(var(--in) 0 ${p1}%,var(--road2) ${p1}% ${p2}%,var(--out) ${p2}% 100%);-webkit-mask:radial-gradient(circle 26px,transparent 98%,#000);mask:radial-gradient(circle 26px,transparent 98%,#000)"></div><div><b>💹 Where the money goes</b><div class="k">🟢 Profit ${KSh(Math.max(total-cost-exp,0))}</div><div class="k">🔵 Shoe cost ${KSh(cost)}</div><div class="k">🔴 Expenses ${KSh(exp)}</div></div></div>`:"";
+  const bs={};sales.forEach(x=>(bs[key(x.shoe)]??={n:x.shoe,q:0}).q+=x.qty);
+  const top=Object.values(bs).sort((a,b)=>b.q-a.q).slice(0,3),med=["🥇","🥈","🥉"];
+  const podium=top.length?`<div class="card"><b>🏆 Top sellers</b><div style="display:flex;gap:10px;margin-top:10px">${top.map((t,i)=>{const r=rows.find(r=>key(r.name)===key(t.n));return `<div style="flex:1;text-align:center">${r?.photo?`<img src="${r.photo}" alt="" style="width:56px;height:56px;border-radius:50%;object-fit:cover">`:`<div style="font-size:34px">👟</div>`}<div style="font-size:22px">${med[i]}</div><small>${esc(t.n)}</small><div class="k">${t.q} pairs</div></div>`}).join("")}</div></div>`:"";
+  const mix=[["Paid at sale",sum(sales,x=>x.paid),"#1e8e5a"],["Cash payments",sum(pays.filter(p=>ok(p)&&(p.method||"Cash")==="Cash"),p=>p.amount),"#ffc400"],["M-Pesa / bank",sum(pays.filter(p=>ok(p)&&(p.method||"Cash")!=="Cash"),p=>p.amount),"#2a6fdb"],["On credit",sum(sales,x=>x.qty*x.sell-x.paid),"#c0362c"]],mt=Math.max(sum(mix,m=>m[1]),1);
+  const mixc=sum(mix,m=>m[1])?`<div class="card"><b>💳 Payment mix</b><div class="seg">${mix.map(m=>`<div style="width:${m[1]/mt*100}%;background:${m[2]}"></div>`).join("")}</div>${mix.map(m=>`<div class="k"><span style="color:${m[2]}">●</span> ${m[0]}: ${KSh(m[1])}</div>`).join("")}</div>`:"";
+  const pend=S.pay.filter(p=>p.status==="pending").length+S.sales.filter(x=>x.dep==="pending").length,od=cs.filter(c=>c.bal>0&&c.due&&c.due<td).length,low=rows.filter(r=>r.left>0&&r.left<=LOW).length,lc=newest(S.close)[0];
+  const items=[can("edit")&&pend&&["🔴",pend+" payment"+(pend>1?"s":"")+" awaiting approval","debts"],od&&["⏰",od+" overdue customer"+(od>1?"s":""),"debts"],low&&["🟠",low+" shoe"+(low>1?"s":"")+" low on stock","stock"],can("edit")&&lc&&lc.diff!==0&&lc.date>=day(3)&&["🧮","Day close on "+fmtDate(lc.date)+" was off by "+KSh(lc.diff),"more"]].filter(Boolean);
+  const attn=`<div class="card"><b>🔔 Needs your attention</b>${items.length?items.map(i=>`<div class="row" data-act="go" data-v="${i[2]}" style="cursor:pointer"><span>${i[0]} ${i[1]}</span><span>›</span></div>`).join(""):`<div class="k" style="margin-top:6px">All clear ✅</div>`}</div>`;
+  const coll=sum(S.pay.filter(p=>p.date>=mf&&ok(p)),p=>p.amount),owed=sum(cs,c=>Math.max(c.bal,0)),cp=Math.round(coll/Math.max(coll+owed,1)*100);
+  const meter=coll+owed?`<div class="card"><b>📒 Debt collection this month</b><div class="seg" style="background:var(--ln)"><div style="width:${cp}%;background:var(--in)"></div></div><small>Collected ${KSh(coll)} · still owed ${KSh(owed)}</small></div>`:"";
+  const tc={};S.sales.filter(x=>x.date>=mf&&x.customer).forEach(x=>(tc[key(x.customer)]??={n:x.customer,t:0}).t+=x.qty*x.sell);
+  const tcs=Object.values(tc).sort((a,b)=>b.t-a.t).slice(0,3),cust=tcs.length?`<div class="card"><b>⭐ Top customers this month</b>${tcs.map(t=>{const c=cs.find(c=>key(c.name)===key(t.n));return `<div class="row"><span>${esc(t.n)}<small>${KSh(t.t)}</small></span><a class="btn sm dark" style="text-decoration:none" target="_blank" href="${wa(c?.phone,"Hi "+t.n+", thank you for shopping with Keep Walking Shoes Shop! We really appreciate you 🙏")}">💬 Thank</a></div>`}).join("")}</div>`:"";
+  const sd={};S.sales.filter(x=>x.date===td).forEach(x=>sd[x.by]=(sd[x.by]||0)+1);
+  const staff=can("team")?S.users.filter(u=>u.active&&u.role!=="ICT Support"):[];
+  const strip=staff.length?`<div class="card"><b>👥 Team right now</b><div style="display:flex;gap:14px;margin-top:10px;flex-wrap:wrap">${staff.map(u=>`<div style="text-align:center"><div class="av">${esc((u.name||"?")[0].toUpperCase())}<i class="${u.lastSeen&&Date.now()-u.lastSeen<150000?"on":""}"></i></div><small>${esc((u.name||"").split(" ")[0])}</small><div class="k">${sd[u.name]||0} sales</div></div>`).join("")}</div></div>`:"";
+  const ev=[...S.sales.map(x=>({...x,v:"sold"})),...S.pay.map(x=>({...x,v:"received payment"})),...S.stock.map(x=>({...x,v:"added stock"})),...(can("exp")?S.exp.map(x=>({...x,v:"recorded expense"})):[])].filter(x=>x.ts&&x.by).sort((a,b)=>b.ts-a.ts).slice(0,5);
+  const tick=ev.length?`<div class="card"><b>⚡ Latest activity</b>${ev.map(x=>`<div class="row"><span><b>${esc(x.by.split(" ")[0])}</b> ${x.v} ${esc(sm(x))}</span><small>${ago(x.ts)}</small></div>`).join("")}</div>`:"";
+  return [attn,ring,hours,donut,podium,mixc,meter,cust,strip,tick].join("")}
 const LOW=3,DISC=10,CREDIT_LIMIT=10000;
 const wa=(ph,t)=>{let n=String(ph||"").replace(/\D/g,"");if(n.startsWith("0"))n="254"+n.slice(1);else if(n.length===9)n="254"+n;return "https://wa.me/"+n+"?text="+encodeURIComponent(t)};
 const remind=c=>`Hello ${c.name}, a friendly reminder from Keep Walking Shoes Shop. Your balance is ${KSh(c.bal)}${c.due?", promised by "+fmtDate(c.due):""}. Please pay by M-Pesa or at the shop. Thank you!`;
@@ -305,13 +344,15 @@ home(){
   const prof=can("profit"),pairs=sum(sales,s=>s.qty),owed=sum(customers(),c=>Math.max(c.bal,0)),profit=total-cost-exp;
   const names={today:"Today",week:"Last 7 days",month:"This month"};
   return `<div class="chips">${Object.keys(names).map(k=>`<button data-act="period" data-v="${k}" class="${period===k?"on":""}">${k==="week"?"7 days":names[k]}</button>`).join("")}</div>
-  <div class="card hero"><div class="hi">${greet()} 👋</div><small>${names[period]} ${prof?"profit":"sales"}</small><div class="big">${prof?(profit<0?"−":"")+KSh(Math.abs(profit)):KSh(total)}</div>${prof?`<small>Shoes sold ${KSh(total)} − cost ${KSh(cost)} − expenses ${KSh(exp)}</small>`:""}<br><span class="pairs">👟 ${pairs} pair${pairs===1?"":"s"} sold</span></div>
+  <div class="card hero"><div class="hi">${greet()}, ${esc((me.name||"").split(" ")[0])} 👋</div><small>${new Date().toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"})} · ${navigator.onLine?"🟢 Online":"🔴 Offline"}</small><small>${names[period]} ${prof?"profit":"sales"}</small><div class="big">${prof?(profit<0?"−":"")+KSh(Math.abs(profit)):KSh(total)}</div>${prof?`<small>Shoes sold ${KSh(total)} − cost ${KSh(cost)} − expenses ${KSh(exp)}</small>`:""}<br><span class="pairs">👟 ${pairs} pair${pairs===1?"":"s"} sold</span></div>
+  <div class="qa"><button data-act="go" data-v="sell"><span>➕</span>Sale</button><button data-act="go" data-v="debts"><span>💰</span>Payment</button><button data-act="go" data-v="stock"><span>📦</span>Stock</button>${can("edit")?`<button data-act="go" data-v="more"><span>🧮</span>Close day</button>`:""}</div>
   <div class="grid">
    <div class="card st y"><div class="k">Sales</div><div class="v">${KSh(total)}</div></div>
    <div class="card st g"><div class="k">Cash received</div><div class="v in">${KSh(cash)}</div></div>
    ${prof?`<div class="card st"><div class="k">Expenses</div><div class="v">${KSh(exp)}</div></div>`:`<div class="card st"><div class="k">Pairs sold</div><div class="v">${pairs}</div></div>`}
    <div class="card st r"><div class="k">Customers owe</div><div class="v out">${KSh(owed)}</div></div>
   </div>
+  ${dashHTML()}
   <button class="btn" data-act="go" data-v="sell">Record a sale</button>`;
 },
 sell(){
@@ -342,7 +383,7 @@ debts(){
   const card=c=>{const pct=c.debt?Math.min(100,Math.round(c.paid/c.debt*100)):0,od=c.bal>0&&c.due&&c.due<td,
     st=c.bal<=0?["🟢 Cleared",""]:od?["🔴 Overdue","bad"]:c.paid>0?["🟡 Part-paid",""]:["🔴 Not cleared","bad"],avail=c.bal-c.pending;
    return `<details class="card"><summary><div class="row" style="border:0;padding:0"><div><b>${esc(c.name)}</b><small>${esc(c.phone||"No phone")}${c.bal>0&&c.due?" · pay by "+fmtDate(c.due):""}</small></div><div style="text-align:right"><b class="${c.bal>0?"out":"in"}">${KSh(Math.max(c.bal,0))}</b><br><span class="tag ${st[1]}">${st[0]}</span></div></div>
-   <div style="height:8px;background:#e6e9ef;border-radius:99px;overflow:hidden;margin:10px 0 4px"><div style="width:${pct}%;height:100%;background:var(--in)"></div></div><small>Paid ${KSh(c.paid)} of ${KSh(c.debt)} · ${pct}%${c.pending?" · ⏳ "+KSh(c.pending)+" awaiting approval":""}</small></summary>
+   <div style="height:8px;background:var(--ln);border-radius:99px;overflow:hidden;margin:10px 0 4px"><div style="width:${pct}%;height:100%;background:var(--in)"></div></div><small>Paid ${KSh(c.paid)} of ${KSh(c.debt)} · ${pct}%${c.pending?" · ⏳ "+KSh(c.pending)+" awaiting approval":""}</small></summary>
    <div class="more">${c.sales.map(s=>`<div class="row"><span>${fmtDate(s.date)} · ${esc(s.shoe)} × ${s.qty}</span><span>${KSh(s.qty*s.sell)}</span></div>${s.paid>0?`<div class="row"><span class="in">${fmtDate(s.date)} · Deposit / paid at sale${s.dep==="pending"?" ⏳ awaiting approval":s.dep==="rejected"?" ✖ not cleared":""}</span><span class="in">− ${KSh(s.paid)}</span></div>`:""}`).join("")}
    ${c.pays.map(p=>prow(p)).join("")}
    <div style="display:flex;gap:8px;margin-top:10px">${avail>0?`<button class="btn sm" data-act="payin" data-c="${esc(c.name)}" data-bal="${avail}">Receive payment</button>`:""}${c.phone?`<a class="btn sm dark" style="text-decoration:none" href="tel:${esc(c.phone)}">Call</a>`:""}${c.bal>0?`<a class="btn sm" style="text-decoration:none" target="_blank" href="${wa(c.phone,remind(c))}">💬 Remind</a>`:""}<a class="btn sm dark" style="text-decoration:none" target="_blank" href="${wa(c.phone,stmt(c))}">🧾 Statement</a></div></div></details>`};
@@ -415,13 +456,17 @@ function renderNow(){
 }
 
 /* ---------- auto sync, auto update, idle sign-out ---------- */
+try{if(localStorage.getItem("kws_dark"))document.body.classList.add("dark")}catch{}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")render()});
 addEventListener("online",()=>{toast("Back online. Syncing…");render()});
 const ver=async()=>{try{navigator.serviceWorker?.getRegistration().then(r=>r?.update());const t=await(await fetch(location.pathname,{cache:"no-store"})).text();let h=0;for(let i=0;i<t.length;i+=5)h=(h*31+t.charCodeAt(i))|0;
   if(window._v===undefined)window._v=h;else if(h!==window._v){if(!typing()&&!document.querySelector(".sheet"))location.reload();else toast("New version ready. It will load when you finish.")}}catch{}};
 ver();setInterval(ver,300000);
 let idle=Date.now();["click","keydown","touchstart"].forEach(ev=>addEventListener(ev,()=>idle=Date.now(),{passive:true}));
-setInterval(()=>{if(me&&Date.now()-idle>30*60000){toast("Signed out after 30 minutes of inactivity");signOut(auth)}},60000);
+const IDLE_MIN=15;
+setInterval(()=>{if(!me)return;const m=(Date.now()-idle)/60000;
+  if(m>=IDLE_MIN){toast("Signed out after "+IDLE_MIN+" minutes of inactivity");signOut(auth)}
+  else if(m>=IDLE_MIN-1)toast("Signing out in 1 minute. Tap the screen to stay signed in.")},20000);
 
 /* ---------- events ---------- */
 function sheet(html){const s=document.createElement("div");s.className="sheet";s.innerHTML=`<div>${html}</div>`;s.onclick=e=>{if(e.target===s)s.remove()};document.body.append(s);return s}
@@ -468,6 +513,8 @@ document.addEventListener("click",async e=>{
     sheet(`<h2>Edit ${KN[k].toLowerCase()}</h2><form data-form="edit"><input type="hidden" name="k" value="${k}"><input type="hidden" name="id" value="${esc(r.id)}">${FIELDS[k].map(([n,l,t])=>`<label>${l}</label><input name="${n}" type="${t}" ${t==="number"?'min="0" inputmode="numeric"':""} value="${esc(r[n])}">`).join("")}<button class="btn" type="submit">Save changes</button></form>`)}
   else if(a==="del"){const k=b.dataset.k;if(confirm("Delete this record? It stays under Logs > Deleted records and in the Excel backup.")){logAct("Deleted",k,sm(S[k].find(x=>x.id===b.dataset.id)||{}));updateDoc(doc(db,COL[k],b.dataset.id),{void:true,voidBy:me.name,voidAt:Date.now()}).catch(()=>toast("Not allowed or could not delete"))}}
   else if(a==="depok"||a==="depbad"){const x=S.sales.find(y=>y.id===b.dataset.id);if(!x||!can("edit"))return;const ok=a==="depok";updateDoc(doc(db,"sales",x.id),{dep:ok?"cleared":"rejected",depBy:me.name,depAt:Date.now()}).then(()=>toast(ok?"Deposit cleared":"Marked not cleared")).catch(()=>toast("Not allowed"));logAct(ok?"Deposit cleared":"Deposit not cleared","sales",sm(x))}
+  else if(a==="goal"){const v=prompt("Daily sales target (KSh)",localStorage.getItem("kws_goal")||25000);if(v&&+v>0){try{localStorage.setItem("kws_goal",+v)}catch{}render()}}
+  else if(a==="dark"){document.body.classList.toggle("dark");try{localStorage.setItem("kws_dark",document.body.classList.contains("dark")?"1":"")}catch{}}
   else if(a==="payok"){const p=S.pay.find(x=>x.id===b.dataset.id);if(!p||!can("edit"))return;updateDoc(doc(db,"payments",p.id),{status:"cleared",clearedBy:me.name,clearedAt:Date.now()}).then(()=>toast("Payment cleared")).catch(()=>toast("Not allowed"));logAct("Payment cleared","pay",sm(p))}
   else if(a==="paybad"){const p=S.pay.find(x=>x.id===b.dataset.id);if(!p||!can("edit"))return;const why=prompt("Why was it not cleared? (e.g. M-Pesa code not found)");if(why===null)return;updateDoc(doc(db,"payments",p.id),{status:"rejected",rejectReason:why.trim(),clearedBy:me.name,clearedAt:Date.now()}).then(()=>toast("Marked not cleared")).catch(()=>toast("Not allowed"));logAct("Payment not cleared","pay",sm(p)+(why?" | "+why:""))}
   else if(a==="payin"){
