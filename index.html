@@ -76,6 +76,7 @@ nav .on::before{content:"";display:block;height:3px;width:28px;background:var(--
     <button class="btn" type="submit">Sign in</button>
     <div class="err" id="lerr"></div>
   </form>
+  <p class="k" style="margin-top:18px">Version 4</p>
 </div>
 
 <div id="app" hidden>
@@ -115,7 +116,7 @@ if(cfg.apiKey.startsWith("PASTE")){
   auth=getAuth(app);
   db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
   onAuthStateChanged(auth,u=>{
-    $("#login").hidden=!!u;$("#app").hidden=!u;
+    $("#login").hidden=!!u;$("#login").style.display=u?"none":"";$("#app").hidden=!u;
     if(u&&!started){started=true;for(const k in COL)onSnapshot(collection(db,COL[k]),s=>{S[k]=s.docs.map(d=>({id:d.id,...d.data()}));
       if(!document.activeElement?.closest("#main form"))render()},er=>toast("Cannot load data ("+er.code+"). Check the Firestore rules."));render()}
   });
