@@ -1,0 +1,11 @@
+services:
+  shop:
+    build: .
+    image: keep-walking-shoes:latest
+    container_name: keep-walking-shoes
+    ports:
+      - "8080:80"
+    restart: unless-stopped
+    volumes:
+      # Edit firebase-config.js on the host and refresh. No rebuild needed.
+      - ./firebase-config.js:/usr/share/nginx/html/firebase-config.js:ro
