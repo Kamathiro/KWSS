@@ -111,6 +111,11 @@ input[type=file]{padding:10px}
 .seg{display:flex;height:14px;border-radius:99px;overflow:hidden;margin:8px 0}
 body.dark{--bg:#10151d;--card:#1a2230;--tx:#e8edf3;--mu:#9aa6b8;--ln:#2b3445}
 body.dark .chips button,body.dark input,body.dark select,body.dark textarea{background:var(--card);color:var(--tx);border-color:var(--ln)}
+.pickrow{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px}
+.pick{flex:0 0 96px;border:1.5px solid var(--ln);background:var(--card);border-radius:14px;padding:8px 6px;font:inherit;text-align:center;color:var(--tx)}
+.pick img,.pick .e{width:56px;height:56px;border-radius:10px;object-fit:cover;display:block;margin:0 auto 4px;font-size:34px;line-height:56px}
+.pick b{display:block;font-size:12px;line-height:1.2}.pick small{display:block;font-size:11px;color:var(--mu)}
+.pick.gone{opacity:.45}.pick.on{border-color:var(--sole);box-shadow:0 0 0 2px var(--sole)}
 </style>
 </head>
 <body>
@@ -262,7 +267,7 @@ function dashHTML(){
   const mix=[["Paid at sale",sum(sales,x=>x.paid),"#1e8e5a"],["Cash payments",sum(pays.filter(p=>ok(p)&&(p.method||"Cash")==="Cash"),p=>p.amount),"#ffc400"],["M-Pesa / bank",sum(pays.filter(p=>ok(p)&&(p.method||"Cash")!=="Cash"),p=>p.amount),"#2a6fdb"],["On credit",sum(sales,x=>x.qty*x.sell-x.paid),"#c0362c"]],mt=Math.max(sum(mix,m=>m[1]),1);
   const mixc=sum(mix,m=>m[1])?`<div class="card"><b>💳 Payment mix</b><div class="seg">${mix.map(m=>`<div style="width:${m[1]/mt*100}%;background:${m[2]}"></div>`).join("")}</div>${mix.map(m=>`<div class="k"><span style="color:${m[2]}">●</span> ${m[0]}: ${KSh(m[1])}</div>`).join("")}</div>`:"";
   const pend=S.pay.filter(p=>p.status==="pending").length+S.sales.filter(x=>x.dep==="pending").length,od=cs.filter(c=>c.bal>0&&c.due&&c.due<td).length,low=rows.filter(r=>r.left>0&&r.left<=LOW).length,lc=newest(S.close)[0];
-  const items=[can("edit")&&pend&&["🔴",pend+" payment"+(pend>1?"s":"")+" awaiting approval","debts"],od&&["⏰",od+" overdue customer"+(od>1?"s":""),"debts"],low&&["🟠",low+" shoe"+(low>1?"s":"")+" low on stock","stock"],can("edit")&&lc&&lc.diff!==0&&lc.date>=day(3)&&["🧮","Day close on "+fmtDate(lc.date)+" was off by "+KSh(lc.diff),"more"]].filter(Boolean);
+  const rdN=remDue().length,items=[rdN&&["📅",rdN+" customer"+(rdN>1?"s":"")+" to remind today","debts"],can("edit")&&pend&&["🔴",pend+" payment"+(pend>1?"s":"")+" awaiting approval","debts"],od&&["⏰",od+" overdue customer"+(od>1?"s":""),"debts"],low&&["🟠",low+" shoe"+(low>1?"s":"")+" low on stock","stock"],can("edit")&&new Date().getHours()>=18&&!S.close.some(c=>c.date===td)&&["🧮","Time to close the day","more"],can("edit")&&lc&&lc.diff!==0&&lc.date>=day(3)&&["🧮","Day close on "+fmtDate(lc.date)+" was off by "+KSh(lc.diff),"more"]].filter(Boolean);
   const attn=`<div class="card"><b>🔔 Needs your attention</b>${items.length?items.map(i=>`<div class="row" data-act="go" data-v="${i[2]}" style="cursor:pointer"><span>${i[0]} ${i[1]}</span><span>›</span></div>`).join(""):`<div class="k" style="margin-top:6px">All clear ✅</div>`}</div>`;
   const coll=sum(S.pay.filter(p=>p.date>=mf&&ok(p)),p=>p.amount),owed=sum(cs,c=>Math.max(c.bal,0)),cp=Math.round(coll/Math.max(coll+owed,1)*100);
   const meter=coll+owed?`<div class="card"><b>📒 Debt collection this month</b><div class="seg" style="background:var(--ln)"><div style="width:${cp}%;background:var(--in)"></div></div><small>Collected ${KSh(coll)} · still owed ${KSh(owed)}</small></div>`:"";
@@ -274,6 +279,9 @@ function dashHTML(){
   const ev=[...S.sales.map(x=>({...x,v:"sold"})),...S.pay.map(x=>({...x,v:"received payment"})),...S.stock.map(x=>({...x,v:"added stock"})),...(can("exp")?S.exp.map(x=>({...x,v:"recorded expense"})):[])].filter(x=>x.ts&&x.by).sort((a,b)=>b.ts-a.ts).slice(0,5);
   const tick=ev.length?`<div class="card"><b>⚡ Latest activity</b>${ev.map(x=>`<div class="row"><span><b>${esc(x.by.split(" ")[0])}</b> ${x.v} ${esc(sm(x))}</span><small>${ago(x.ts)}</small></div>`).join("")}</div>`:"";
   return [attn,ring,hours,donut,podium,mixc,meter,cust,strip,tick].join("")}
+const th=(n,z=34)=>{const r=stockRows().find(r=>key(r.name)===key(n));return r?.photo?`<img src="${r.photo}" alt="" style="width:${z}px;height:${z}px;border-radius:8px;object-fit:cover;vertical-align:middle;margin-right:8px">`:`<span style="display:inline-block;width:${z*.8}px;text-align:center;margin-right:8px">👟</span>`};
+const remMap=()=>{try{return JSON.parse(localStorage.getItem("kws_rem")||"{}")}catch{return {}}};
+const remDue=()=>{const m=remMap(),td=today();return customers().filter(c=>c.bal>0&&c.due&&c.due<=td&&Date.now()-(m[key(c.name)]||0)>3*864e5)};
 const LOW=3,DISC=10,CREDIT_LIMIT=10000;
 const wa=(ph,t)=>{let n=String(ph||"").replace(/\D/g,"");if(n.startsWith("0"))n="254"+n.slice(1);else if(n.length===9)n="254"+n;return "https://wa.me/"+n+"?text="+encodeURIComponent(t)};
 const remind=c=>`Hello ${c.name}, a friendly reminder from Keep Walking Shoes Shop. Your balance is ${KSh(c.bal)}${c.due?", promised by "+fmtDate(c.due):""}. Please pay by M-Pesa or at the shop. Thank you!`;
@@ -287,8 +295,13 @@ function toolsHTML(){
   const sp={};S.sup.forEach(x=>{const o=sp[key(x.supplier)]??={n:x.supplier,b:0};o.b+=x.kind==="paid"?-x.amount:x.amount});
   const sps=Object.values(sp).sort((a,b)=>b.b-a.b),adjs=newest(S.adj).slice(0,5);
   const cl=newest(S.close).slice(0,5),L=(a,f)=>a.length?a.map(f).join(""):`<small>None</small>`;
+  const ro=rows.map(r=>({n:r.name,left:r.left,s:(bs[key(r.name)]||{q:0}).q})).map(x=>({...x,need:Math.max(x.s,LOW+1)-x.left})).filter(x=>x.need>0&&(x.s>0||x.left<=LOW)).sort((a,b)=>b.need-a.need).slice(0,12);
+  const d7=iso(new Date(Date.now()-6*864e5)),w7=S.sales.filter(x=>x.date>=d7),wt=sum(w7,x=>x.qty*x.sell),wp=wt-sum(w7,x=>x.qty*x.buy)-sum(S.exp.filter(x=>x.date>=d7),x=>x.amount);
+  const wk="Weekly summary - Keep Walking Shoes Shop\nSales: "+KSh(wt)+"\nPairs sold: "+sum(w7,x=>x.qty)+(can("profit")?"\nProfit: "+KSh(wp):"")+"\nStill owed by customers: "+KSh(sum(customers(),c=>Math.max(c.bal,0)));
+  const rt="Reorder list - Keep Walking Shoes Shop\n"+ro.map(x=>x.n+": "+x.need+" pairs").join("\n");
+  const au=`<div class="card"><h3>🤖 Auto reorder & reports</h3><b>🛒 Suggested reorder</b>${ro.length?ro.map(x=>`<div class="row"><span>${th(x.n,28)}${esc(x.n)}<small>${x.left} left · sold ${x.s} in 30 days</small></span><b>order ${x.need}</b></div>`).join("")+`<a class="btn sm" style="text-decoration:none;display:block;text-align:center;margin-top:8px" target="_blank" href="${wa("",rt)}">📲 Send list to supplier</a>`:`<small>Nothing to reorder right now ✅</small>`}<a class="btn sm dark" style="text-decoration:none;display:block;text-align:center;margin-top:10px" target="_blank" href="${wa("",wk)}">📊 Send weekly summary</a></div>`;
   const dg=`<div class="card"><h3>🩺 Connection check</h3><div class="k">Signed in as <b>${esc(auth.currentUser?.email||"")}</b> · role <b>${esc(me.role||"")}</b></div><div class="k">Loaded: ${[["sales","sales"],["payments","pay"],["stock","stock"],["shoes","shoes"]].map(([c,k])=>c+" "+(DIAG.load[c]?"✖ "+DIAG.load[c]:"✔ "+S[k].length)).join(" · ")}</div>${DIAG.err?`<div class="k out">Last failed save: ${esc(DIAG.err.c)} — ${esc(DIAG.err.code)} (${ago(DIAG.err.t)})</div>`:`<div class="k in">No failed saves since you opened the app</div>`}</div>`;
-  return dg+`<div class="card"><h3>🧮 Close the day</h3><p class="k" style="margin:0 0 8px">Expected today (sales + cleared payments): <b>${KSh(col)}</b></p>
+  return dg+au+`<div class="card"><h3>🧮 Close the day</h3><p class="k" style="margin:0 0 8px">Expected today (sales + cleared payments): <b>${KSh(col)}</b></p>
   <form data-form="close"><input type="hidden" name="expected" value="${col}"><label>Cash counted</label><input name="cash" type="number" min="0" inputmode="numeric" required><label>M-Pesa / bank received</label><input name="mpesa" type="number" min="0" inputmode="numeric" value="0"><label>Note (optional)</label><input name="note"><button class="btn dark" type="submit">Save day close</button></form>
   ${cl.map(c=>`<div class="row"><span>${fmtDate(c.date)} · ${esc(c.by||"")}</span><b class="${c.diff<0?"out":"in"}">${c.diff===0?"Balanced ✔":(c.diff>0?"+":"")+KSh(c.diff)}</b></div>`).join("")}</div>
   <div class="card"><h3>📋 Stock count / adjust</h3><form data-form="adjust"><label>Shoe</label><select name="shoe">${rows.map(r=>`<option value="${esc(r.name)}">${esc(r.name)} (system: ${r.left})</option>`).join("")}</select><label>Pairs actually on the shelf</label><input name="counted" type="number" min="0" inputmode="numeric" required><label>Reason</label><select name="reason"><option>Stock count</option><option>Damaged</option><option>Lost / stolen</option><option>Found</option></select><button class="btn dark" type="submit">Save adjustment</button></form>${adjs.map(a=>`<div class="row"><span>${fmtDate(a.date)} · ${esc(a.shoe)} · ${esc(a.reason)}</span><b class="${a.qty<0?"out":"in"}">${a.qty>0?"+":""}${a.qty}</b></div>`).join("")}</div>
@@ -361,19 +374,21 @@ sell(){
   const stock=stockRows(),recent=newest(S.sales.filter(s=>s.date===today()));
   return `<h2>Record a sale</h2>
   <form class="card" data-form="sale" id="sf">
-   <label>Shoe</label><input name="shoe" list="shoes" placeholder="e.g. Nike Air" required autocomplete="off">
+   <label>Tap a shoe</label><div class="pickrow">${[...stock].sort((a,b)=>(a.left<=0)-(b.left<=0)||a.name.localeCompare(b.name)).map(r=>`<button type="button" class="pick ${r.left<=0?"gone":""}" data-act="pick" data-n="${esc(r.name)}">${r.photo?`<img src="${r.photo}" alt="">`:`<span class="e">👟</span>`}<b>${esc(r.name)}</b><small>${r.price?KSh(r.price):"no price"} · ${r.left>0?r.left+" left":"sold out"}</small></button>`).join("")}${can("stockEdit")?`<button type="button" class="pick" data-act="newshoe"><span class="e">➕</span><b>New shoe</b><small>not in list</small></button>`:""}</div>
+   <label>Shoe (or type to search)</label><input name="shoe" list="shoes" placeholder="e.g. Nike Air" required autocomplete="off">
    <div id="sinfo" class="k" style="margin-top:6px"></div><datalist id="shoes">${stock.map(r=>`<option value="${esc(r.name)}">`).join("")}</datalist>
    <div class="two"><div><label>Quantity</label><input name="qty" type="number" inputmode="numeric" min="1" value="1" required></div>
    ${can("profit")?`<div><label>Buying price</label><input name="buy" type="number" inputmode="numeric" min="0" placeholder="0"></div>`:`<input type="hidden" name="buy">`}</div>
    <label>Selling price (each)</label><input name="sell" type="number" inputmode="numeric" min="0" required>
    <label>Amount paid now (leave empty if paid in full)</label><input name="paid" type="number" inputmode="numeric" min="0">
-   <div class="two"><div><label>Customer name</label><input name="customer" placeholder="Needed for credit"></div>
+   <div class="two"><div><label>Customer name</label><input name="customer" list="custs" autocomplete="off" placeholder="Needed for credit"></div>
    <div><label>Phone</label><input name="phone" type="tel" inputmode="tel"></div></div>
+   <datalist id="custs">${customers().map(c=>`<option value="${esc(c.name)}">`).join("")}</datalist><div id="cinfo" class="k"></div>
    <label>Promise to pay the balance by (optional)</label><input name="due" type="date">
    <div class="calc"><span id="ctot">Total KSh 0</span><span id="cbal"></span></div>
    <button class="btn" type="submit">Save sale</button>
   </form>
-  <h3>Today's sales</h3><div class="card">${recent.length?recent.map(s=>`<div class="row"><div><b>${esc(s.shoe)} × ${s.qty}</b><small>${esc(s.customer||"Walk-in")}${s.by?" · by "+esc(s.by):""}${s.paid<s.qty*s.sell?" · owes "+KSh(s.qty*s.sell-s.paid):""}</small></div><div><b>${KSh(s.qty*s.sell)}</b>${X("sales",s.id)}</div></div>`).join(""):`<div class="empty">No sales yet today.</div>`}</div>`;
+  <h3>Today's sales</h3><div class="card">${recent.length?recent.map(s=>`<div class="row"><div><b>${th(s.shoe)}${esc(s.shoe)} × ${s.qty}</b><small>${esc(s.customer||"Walk-in")}${s.by?" · by "+esc(s.by):""}${s.paid<s.qty*s.sell?" · owes "+KSh(s.qty*s.sell-s.paid):""}</small></div><div><b>${KSh(s.qty*s.sell)}</b>${X("sales",s.id)}</div></div>`).join(""):`<div class="empty">No sales yet today.</div>`}</div>`;
 },
 debts(){
   const cs=customers(),owing=cs.filter(c=>c.bal>0),clear=cs.filter(c=>c.bal<=0),td=today(),pend=S.pay.filter(p=>p.status==="pending");
@@ -386,11 +401,12 @@ debts(){
     st=c.bal<=0?["🟢 Cleared",""]:od?["🔴 Overdue","bad"]:c.paid>0?["🟡 Part-paid",""]:["🔴 Not cleared","bad"],avail=c.bal-c.pending;
    return `<details class="card"><summary><div class="row" style="border:0;padding:0"><div><b>${esc(c.name)}</b><small>${esc(c.phone||"No phone")}${c.bal>0&&c.due?" · pay by "+fmtDate(c.due):""}</small></div><div style="text-align:right"><b class="${c.bal>0?"out":"in"}">${KSh(Math.max(c.bal,0))}</b><br><span class="tag ${st[1]}">${st[0]}</span></div></div>
    <div style="height:8px;background:var(--ln);border-radius:99px;overflow:hidden;margin:10px 0 4px"><div style="width:${pct}%;height:100%;background:var(--in)"></div></div><small>Paid ${KSh(c.paid)} of ${KSh(c.debt)} · ${pct}%${c.pending?" · ⏳ "+KSh(c.pending)+" awaiting approval":""}</small></summary>
-   <div class="more">${c.sales.map(s=>`<div class="row"><span>${fmtDate(s.date)} · ${esc(s.shoe)} × ${s.qty}</span><span>${KSh(s.qty*s.sell)}</span></div>${s.paid>0?`<div class="row"><span class="in">${fmtDate(s.date)} · Deposit / paid at sale${s.dep==="pending"?" ⏳ awaiting approval":s.dep==="rejected"?" ✖ not cleared":""}</span><span class="in">− ${KSh(s.paid)}</span></div>`:""}`).join("")}
+   <div class="more">${c.sales.map(s=>`<div class="row"><span>${th(s.shoe,28)}${fmtDate(s.date)} · ${esc(s.shoe)} × ${s.qty}</span><span>${KSh(s.qty*s.sell)}</span></div>${s.paid>0?`<div class="row"><span class="in">${fmtDate(s.date)} · Deposit / paid at sale${s.dep==="pending"?" ⏳ awaiting approval":s.dep==="rejected"?" ✖ not cleared":""}</span><span class="in">− ${KSh(s.paid)}</span></div>`:""}`).join("")}
    ${c.pays.map(p=>prow(p)).join("")}
-   <div style="display:flex;gap:8px;margin-top:10px">${avail>0?`<button class="btn sm" data-act="payin" data-c="${esc(c.name)}" data-bal="${avail}">Receive payment</button>`:""}${c.phone?`<a class="btn sm dark" style="text-decoration:none" href="tel:${esc(c.phone)}">Call</a>`:""}${c.bal>0?`<a class="btn sm" style="text-decoration:none" target="_blank" href="${wa(c.phone,remind(c))}">💬 Remind</a>`:""}<a class="btn sm dark" style="text-decoration:none" target="_blank" href="${wa(c.phone,stmt(c))}">🧾 Statement</a></div></div></details>`};
+   <div style="display:flex;gap:8px;margin-top:10px">${avail>0?`<button class="btn sm" data-act="payin" data-c="${esc(c.name)}" data-bal="${avail}">Receive payment</button>`:""}${c.phone?`<a class="btn sm dark" style="text-decoration:none" href="tel:${esc(c.phone)}">Call</a>`:""}${c.bal>0?`<a class="btn sm" style="text-decoration:none" target="_blank" data-rem="${esc(key(c.name))}" href="${wa(c.phone,remind(c))}">💬 Remind</a>`:""}<a class="btn sm dark" style="text-decoration:none" target="_blank" href="${wa(c.phone,stmt(c))}">🧾 Statement</a></div></div></details>`};
   return `<h2>Customer debts</h2>
   <div class="card hero"><small>Total owed to the shop</small><div class="big">${KSh(sum(owing,c=>c.bal))}</div><small>${owing.length} customer${owing.length===1?"":"s"} still owing${over?" · "+over+" overdue":""}${pend.length?" · "+KSh(sum(pend,p=>p.amount))+" awaiting approval":""}</small></div>
+  ${(rd=>rd.length?`<h3>📅 Remind today (${rd.length})</h3><div class="card">${rd.map(c=>`<div class="row"><div><b>${esc(c.name)}</b><small class="${c.due<td?"out":""}">${c.due<td?"Overdue since ":"Due "}${fmtDate(c.due)} · ${KSh(c.bal)}</small></div><a class="btn sm" style="text-decoration:none" target="_blank" data-rem="${esc(key(c.name))}" href="${wa(c.phone,remind(c))}">💬 Remind</a></div>`).join("")}</div>`:"")(remDue())}
   ${can("edit")&&(pend.length||pdep.length)?`<h3>⏳ Awaiting approval (${pend.length+pdep.length})</h3><div class="card">${pdep.map(drow).join("")}${pend.map(p=>prow(p,1)).join("")}</div>`:""}
   ${owing.map(card).join("")||`<div class="card empty">Nobody owes the shop. Credit sales appear here when you add a customer name on a sale.</div>`}
   ${clear.length?`<h3>Cleared</h3>${clear.map(card).join("")}`:""}`;
@@ -458,6 +474,7 @@ function renderNow(){
   $("#main").innerHTML=views[tab]();
 }
 
+document.addEventListener("click",e=>{const a=e.target.closest("[data-rem]");if(a){try{const m=remMap();m[a.dataset.rem]=Date.now();localStorage.setItem("kws_rem",JSON.stringify(m))}catch{}setTimeout(render,400)}});
 /* ---------- auto sync, auto update, idle sign-out ---------- */
 try{if(localStorage.getItem("kws_dark"))document.body.classList.add("dark")}catch{}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")render()});
@@ -490,7 +507,7 @@ document.addEventListener("click",async e=>{
       .catch(er=>{$("#lerr").style.color="";$("#lerr").textContent=er.code==="auth/too-many-requests"?"Too many requests. Wait a while and try again.":"Could not send the email. Check the address."})}
   else if(a==="sf"){sf=b.dataset.v;render()}
   else if(a==="restock"){const r=stockRows().find(r=>r.name===b.dataset.n);if(!r)return;
-    sheet(`<h2>Add stock: ${esc(r.name)}</h2><p class="k">${r.left} left now</p><form data-form="stock"><input type="hidden" name="shoe" value="${esc(r.name)}">
+    sheet(`<h2>${th(r.name,44)}Add stock: ${esc(r.name)}</h2><p class="k">${r.left} left now</p><form data-form="stock"><input type="hidden" name="shoe" value="${esc(r.name)}">
      <label>Pairs bought</label><input name="qty" type="number" inputmode="numeric" min="1" required>
      <label>Buying price (each)</label><input name="buy" type="number" inputmode="numeric" min="0" value="${r.buy||""}" required>
      <label>Photo of this stock (optional)</label><input type="file" name="photofile" accept="image/*"><img class="pv" ${r.photo?`src="${r.photo}"`:"hidden"} alt=""><input type="hidden" name="photo">
@@ -519,6 +536,8 @@ document.addEventListener("click",async e=>{
   else if(a==="depok"||a==="depbad"){const x=S.sales.find(y=>y.id===b.dataset.id);if(!x||!can("edit"))return;const ok=a==="depok";updateDoc(doc(db,"sales",x.id),{dep:ok?"cleared":"rejected",depBy:me.name,depAt:Date.now()}).then(()=>toast(ok?"Deposit cleared":"Marked not cleared")).catch(()=>toast("Not allowed"));logAct(ok?"Deposit cleared":"Deposit not cleared","sales",sm(x))}
   else if(a==="goal"){const v=prompt("Daily sales target (KSh)",localStorage.getItem("kws_goal")||25000);if(v&&+v>0){try{localStorage.setItem("kws_goal",+v)}catch{}render()}}
   else if(a==="dark"){document.body.classList.toggle("dark");try{localStorage.setItem("kws_dark",document.body.classList.contains("dark")?"1":"")}catch{}}
+  else if(a==="pick"){const f=$("#sf"),r=stockRows().find(r=>r.name===b.dataset.n);if(!f||!r)return;if(r.left<=0&&!can("edit"))return toast("Sold out");f.shoe.value=r.name;f.shoe.dispatchEvent(new Event("input",{bubbles:true}));f.qty.focus()}
+  else if(a==="newshoe"){if(!can("stockEdit"))return;sheet(`<h2>New shoe</h2><form data-form="shoe"><label>Photo</label><input type="file" name="photofile" accept="image/*"><img class="pv" hidden alt=""><input type="hidden" name="photo"><label>Shoe name</label><input name="name" required placeholder="e.g. Nike Air Max 42"><div class="two"><div><label>Selling price</label><input name="price" type="number" inputmode="numeric" min="1" required></div><div><label>Buying price</label><input name="buy" type="number" inputmode="numeric" min="0"></div></div><label>Pairs in stock now</label><input name="qty" type="number" inputmode="numeric" min="0" value="1"><button class="btn" type="submit">Save shoe</button></form>`)}
   else if(a==="payok"){const p=S.pay.find(x=>x.id===b.dataset.id);if(!p||!can("edit"))return;updateDoc(doc(db,"payments",p.id),{status:"cleared",clearedBy:me.name,clearedAt:Date.now()}).then(()=>toast("Payment cleared")).catch(()=>toast("Not allowed"));logAct("Payment cleared","pay",sm(p))}
   else if(a==="paybad"){const p=S.pay.find(x=>x.id===b.dataset.id);if(!p||!can("edit"))return;const why=prompt("Why was it not cleared? (e.g. M-Pesa code not found)");if(why===null)return;updateDoc(doc(db,"payments",p.id),{status:"rejected",rejectReason:why.trim(),clearedBy:me.name,clearedAt:Date.now()}).then(()=>toast("Marked not cleared")).catch(()=>toast("Not allowed"));logAct("Payment not cleared","pay",sm(p)+(why?" | "+why:""))}
   else if(a==="payin"){
@@ -543,7 +562,8 @@ document.addEventListener("change",e=>{
   if(e.target.dataset.role)updateDoc(doc(db,"users",e.target.dataset.role),{role:e.target.value}).then(()=>toast("Role updated")).catch(()=>toast("Not allowed"))});
 document.addEventListener("input",e=>{
   if(e.target.id==="cg")return calcUpdate();const f=e.target.closest("#sf");if(!f)return;
-  if(e.target.name==="shoe"){const r=stockRows().find(r=>key(r.name)===key(e.target.value));if(r){f.buy.value=r.buy||"";if(r.price)f.sell.value=r.price}
+  if(e.target.name==="customer"){const c=customers().find(c=>key(c.name)===key(e.target.value)),ci=$("#cinfo");if(c&&!f.phone.value&&c.phone)f.phone.value=c.phone;if(ci)ci.innerHTML=c?(c.bal>0?`<b class="out">⚠️ Already owes ${KSh(c.bal)}${c.due&&c.due<today()?" · OVERDUE":""}</b>`:"✔ Returning customer, no debt"):""}
+  if(e.target.name==="shoe"){document.querySelectorAll(".pick[data-n]").forEach(x=>{const v=key(e.target.value);x.hidden=!!v&&!key(x.dataset.n).includes(v);x.classList.toggle("on",!!v&&key(x.dataset.n)===v)});const r=stockRows().find(r=>key(r.name)===key(e.target.value));if(r){f.buy.value=r.buy||"";if(r.price)f.sell.value=r.price}
     $("#sinfo").innerHTML=r?`${r.photo?`<img src="${r.photo}" alt="" style="width:46px;height:46px;border-radius:10px;object-fit:cover;vertical-align:middle;margin-right:8px">`:""}${r.left>0?`<b class="${r.left<=2?"out":"in"}">${r.left} left</b>`:`<b class="out">SOLD OUT</b>`}${r.price?" · price "+KSh(r.price):""}`:""}
   const t=(+f.qty.value||0)*(+f.sell.value||0),p=f.paid.value===""?t:+f.paid.value;
   $("#ctot").textContent="Total "+KSh(t);
@@ -580,10 +600,16 @@ document.addEventListener("submit",async e=>{
       if(st&&st.price){const mn=Math.round(st.price*(100-DISC)/100);if(sell<mn){if(!mgr)return toast("Minimum price is "+KSh(mn)+". Ask a manager to record this sale.");if(!confirm("Selling below the minimum price of "+KSh(mn)+". Continue?"))return}}
       if(paid<total){const cu=customers().find(c=>key(c.name)===key(d.customer)),owe=(cu?cu.bal:0)+total-paid,od=cu&&cu.bal>0&&cu.due&&cu.due<today();
         if(od||owe>CREDIT_LIMIT){const why=od?"This customer is overdue.":"This takes their debt to "+KSh(owe)+" (limit "+KSh(CREDIT_LIMIT)+").";if(!mgr)return toast(why+" Ask a manager.");if(!confirm(why+" Allow credit anyway?"))return}}
+      const bv=+d.buy||0;
+      if(qty>=10&&!confirm("Quantity is "+qty+" pairs. Is that right?"))return;
+      if(bv>0&&sell<bv&&!confirm("The selling price is below the buying price ("+KSh(bv)+"). Continue?"))return;
+      if(st&&st.price&&(sell>st.price*3||sell<st.price*.3)&&!confirm("The price "+KSh(sell)+" is very different from the usual "+KSh(st.price)+". Continue?"))return;
       if(st&&qty>st.left&&!confirm("Only "+st.left+" of "+st.name+" in stock. Sell anyway?"))return;
       if(f.dataset.busy)return;f.dataset.busy=1;
       add("sales",{date:today(),shoe:d.shoe.trim(),qty,buy:+d.buy||0,sell,paid:Math.min(paid,total),customer:d.customer.trim(),phone:d.phone.trim(),due:paid<total?(d.due||""):"",dep:paid>0&&paid<total&&!mgr?"pending":""});
-      toast("Sale saved");
+      if(d.phone||paid<total){const rc="Keep Walking Shoes Shop receipt\n"+fmtDate(today())+"\n"+d.shoe+" x"+qty+" @ "+KSh(sell)+" = "+KSh(total)+"\nPaid: "+KSh(paid)+(total>paid?"\nBalance: "+KSh(total-paid)+(d.due?" (pay by "+fmtDate(d.due)+")":""):"")+"\nThank you!";
+        setTimeout(()=>sheet(`<h2>Sale saved ✔</h2><p class="k">${esc(d.shoe)} × ${qty} · ${KSh(total)}${total>paid?" · owes "+KSh(total-paid):""}</p><a class="btn" style="display:block;text-align:center;text-decoration:none" target="_blank" href="${wa(d.phone,rc)}">🧾 Send receipt on WhatsApp</a>`),300)}
+      {const lf=(st?st.left:0)-qty;toast(st&&lf<=0?"Sale saved. "+d.shoe+" is now SOLD OUT":st&&lf<=LOW?"Sale saved. Only "+lf+" left of "+d.shoe:"Sale saved")}
     }
     if(type==="payment"){
       const c=customers().find(c=>key(c.name)===key(d.customer));
@@ -599,7 +625,7 @@ document.addEventListener("submit",async e=>{
       if(!Number.isInteger(qty)||qty<0)return toast("Pairs in stock must be a whole number");
       if(stockRows().some(r=>key(r.name)===key(name)))return toast("That shoe already exists. Use + Stock to add pairs.");
       if(f.dataset.busy)return;f.dataset.busy=1;
-      toast("Saving…");
+      document.querySelector(".sheet")?.remove();toast("Saving…");
       add("shoes",{name,price,buy,photo:d.photo||""}).then(r=>{if(r)toast("Shoe saved ✔")});
       if(qty>0)add("stock",{date:today(),shoe:name,qty,buy});
     }
