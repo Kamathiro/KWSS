@@ -186,11 +186,12 @@ if(cfg.apiKey.startsWith("PASTE")){
     },e=>deny("Cannot read your profile ("+e.code+"). The owner must publish the new Firestore rules.")));
   });
 }
+const DIAG={err:null,load:{}};
 const KN={sales:"Sale",pay:"Payment",stock:"Stock",exp:"Expense",close:"Day close",adj:"Stock adjustment",sup:"Supplier",shoes:"Shoe",user:"User"};
 const sm=x=>[x.shoe||x.name||x.customer||x.supplier||x.type||"",x.qty?"× "+x.qty:"",x.amount?KSh(x.amount):x.sell?KSh(x.sell*(x.qty||1)):"",x.customer&&x.shoe?"("+x.customer+")":""].filter(Boolean).join(" ");
 const logAct=(action,kind,detail)=>{try{return addDoc(collection(db,"logs"),{ts:Date.now(),by:me.name,byEmail:me.email,role:me.role,action,kind,detail:detail||""}).catch(()=>{})}catch{}};
 const FIELDS={sales:[["date","Date","date"],["shoe","Shoe","text"],["qty","Pairs","number"],["sell","Selling price (each)","number"],["paid","Amount paid","number"],["customer","Customer","text"],["due","Pay balance by","date"]],pay:[["date","Date","date"],["customer","Customer","text"],["amount","Amount","number"]],stock:[["date","Date","date"],["shoe","Shoe","text"],["qty","Pairs","number"],["buy","Buying price","number"]],exp:[["date","Date","date"],["type","Type","text"],["amount","Amount","number"],["note","Note","text"]]};
-const add=(k,data)=>{logAct("Added",k,sm(data));return addDoc(collection(db,COL[k]),{...data,ts:Date.now(),by:me.name,byEmail:me.email}).catch(e=>toast("Could not save ("+e.code+"). Check the Firestore rules."))}
+const add=(k,data)=>{logAct("Added",k,sm(data));return addDoc(collection(db,COL[k]),{...data,ts:Date.now(),by:me.name,byEmail:me.email}).catch(e=>{DIAG.err={c:COL[k],code:e.code,t:Date.now()};toast("Could not save ("+e.code+")");if(e.code==="permission-denied")alert("NOT SAVED: your account is not allowed to write to \""+COL[k]+"\". Publish the latest Firestore rules, then sign out and in again.")})}
 const CAN={owner:{edit:1,exp:1,del:1,backup:1,team:1,profit:1,stockEdit:1},"ICT Support":{edit:1,logs:1,exp:1,del:1,backup:1,team:1,profit:1,stockEdit:1},manager:{edit:1,exp:1,del:1,backup:1,profit:1,stockEdit:1},cashier:{}};
 const can=p=>!!CAN[me?.role]?.[p];
 const X=(k,id)=>(can("edit")&&FIELDS[k]?`<button class="x" data-act="edit" data-k="${k}" data-id="${id}" aria-label="Edit">✎</button>`:"")+(can("del")?`<button class="x" data-act="del" data-k="${k}" data-id="${id}" aria-label="Delete">×</button>`:"");
@@ -206,7 +207,7 @@ function begin(){
   const ks=["sales","pay","stock","shoes","adj"];if(can("exp"))ks.push("exp");if(can("edit"))ks.push("close","sup");
   for(const k of ks)unsubs.push(onSnapshot(collection(db,COL[k]),{includeMetadataChanges:true},sn=>{
     const all=sn.docs.map(d=>({id:d.id,...d.data()}));S[k]=all.filter(x=>!x.void);V[k]=all.filter(x=>x.void);
-    pend[k]=sn.metadata.hasPendingWrites;status();if(!typing())render()},er=>toast("Cannot load data ("+er.code+"). Check the Firestore rules.")));
+    pend[k]=sn.metadata.hasPendingWrites;status();if(!typing())render()},er=>{DIAG.load[COL[k]]=er.code;toast("Cannot load data ("+er.code+"). Check the Firestore rules.")}));
   if(can("logs"))unsubs.push(onSnapshot(query(collection(db,"logs"),orderBy("ts","desc"),limit(400)),sn=>{S.logs=sn.docs.map(d=>({id:d.id,...d.data()}));if(tab==="logs"&&!typing())render()}));
   if(can("team"))unsubs.push(onSnapshot(collection(db,"users"),sn=>{S.users=sn.docs.map(d=>({id:d.id,...d.data()}));if(tab==="more"&&!typing())render()}));
   render();
@@ -286,7 +287,8 @@ function toolsHTML(){
   const sp={};S.sup.forEach(x=>{const o=sp[key(x.supplier)]??={n:x.supplier,b:0};o.b+=x.kind==="paid"?-x.amount:x.amount});
   const sps=Object.values(sp).sort((a,b)=>b.b-a.b),adjs=newest(S.adj).slice(0,5);
   const cl=newest(S.close).slice(0,5),L=(a,f)=>a.length?a.map(f).join(""):`<small>None</small>`;
-  return `<div class="card"><h3>🧮 Close the day</h3><p class="k" style="margin:0 0 8px">Expected today (sales + cleared payments): <b>${KSh(col)}</b></p>
+  const dg=`<div class="card"><h3>🩺 Connection check</h3><div class="k">Signed in as <b>${esc(auth.currentUser?.email||"")}</b> · role <b>${esc(me.role||"")}</b></div><div class="k">Loaded: ${[["sales","sales"],["payments","pay"],["stock","stock"],["shoes","shoes"]].map(([c,k])=>c+" "+(DIAG.load[c]?"✖ "+DIAG.load[c]:"✔ "+S[k].length)).join(" · ")}</div>${DIAG.err?`<div class="k out">Last failed save: ${esc(DIAG.err.c)} — ${esc(DIAG.err.code)} (${ago(DIAG.err.t)})</div>`:`<div class="k in">No failed saves since you opened the app</div>`}</div>`;
+  return dg+`<div class="card"><h3>🧮 Close the day</h3><p class="k" style="margin:0 0 8px">Expected today (sales + cleared payments): <b>${KSh(col)}</b></p>
   <form data-form="close"><input type="hidden" name="expected" value="${col}"><label>Cash counted</label><input name="cash" type="number" min="0" inputmode="numeric" required><label>M-Pesa / bank received</label><input name="mpesa" type="number" min="0" inputmode="numeric" value="0"><label>Note (optional)</label><input name="note"><button class="btn dark" type="submit">Save day close</button></form>
   ${cl.map(c=>`<div class="row"><span>${fmtDate(c.date)} · ${esc(c.by||"")}</span><b class="${c.diff<0?"out":"in"}">${c.diff===0?"Balanced ✔":(c.diff>0?"+":"")+KSh(c.diff)}</b></div>`).join("")}</div>
   <div class="card"><h3>📋 Stock count / adjust</h3><form data-form="adjust"><label>Shoe</label><select name="shoe">${rows.map(r=>`<option value="${esc(r.name)}">${esc(r.name)} (system: ${r.left})</option>`).join("")}</select><label>Pairs actually on the shelf</label><input name="counted" type="number" min="0" inputmode="numeric" required><label>Reason</label><select name="reason"><option>Stock count</option><option>Damaged</option><option>Lost / stolen</option><option>Found</option></select><button class="btn dark" type="submit">Save adjustment</button></form>${adjs.map(a=>`<div class="row"><span>${fmtDate(a.date)} · ${esc(a.shoe)} · ${esc(a.reason)}</span><b class="${a.qty<0?"out":"in"}">${a.qty>0?"+":""}${a.qty}</b></div>`).join("")}</div>
@@ -397,10 +399,11 @@ stock(){
   const all=stockRows().sort((a,b)=>(a.left<=0)-(b.left<=0)||a.name.localeCompare(b.name));
   const rows=all.filter(r=>sf==="all"||(sf==="out"?r.left<=0:r.left>0));
   const pairs=sum(all,r=>Math.max(r.left,0)),sold=sum(all,r=>r.out),outN=all.filter(r=>r.left<=0).length,recent=newest(S.stock).slice(0,6);
+  const cs=customers(),buyers=r=>[...new Set(S.sales.filter(x=>key(x.shoe)===key(r.name)&&x.customer).map(x=>key(x.customer)))].map(k=>cs.find(c=>key(c.name)===k)).filter(c=>c&&c.bal>0);
   const card=r=>`<div class="shoe ${r.left<=0?"gone":""}">${r.left<=0?`<div class="soldout">SOLD OUT</div>`:""}
    ${r.photo?`<img class="ph" src="${r.photo}" alt="${esc(r.name)}">`:`<div class="ph">👟</div>`}
    <div class="sb"><b>${esc(r.name)}</b><div class="v" style="font-size:17px">${r.price?KSh(r.price):"No price yet"}</div>
-   <small class="k">${r.left>0?`<b class="${r.left<=2?"out":"in"}">${r.left} left</b>`:"None left"} · sold ${r.out}</small>
+   <small class="k">${r.left>0?`<b class="${r.left<=2?"out":"in"}">${r.left} left</b>`:"None left"} · sold ${r.out}</small>${buyers(r).slice(0,2).map(c=>`<div><span class="tag bad">Owes ${KSh(c.bal)} · ${esc(c.name)}</span></div>`).join("")}
    ${can("stockEdit")?`<div style="display:flex;gap:6px;margin-top:8px"><button class="btn sm dark" data-act="restock" data-n="${esc(r.name)}">+ Stock</button><button class="btn sm" data-act="editshoe" data-n="${esc(r.name)}">Edit</button></div>`:""}</div></div>`;
   return `<h2>Shoes &amp; stock</h2>
   <div class="grid"><div class="card st g"><div class="k">Pairs in shop</div><div class="v">${pairs}</div></div><div class="card st y"><div class="k">Pairs sold</div><div class="v">${sold}</div></div></div>
@@ -594,9 +597,9 @@ document.addEventListener("submit",async e=>{
       if(!Number.isInteger(qty)||qty<0)return toast("Pairs in stock must be a whole number");
       if(stockRows().some(r=>key(r.name)===key(name)))return toast("That shoe already exists. Use + Stock to add pairs.");
       if(f.dataset.busy)return;f.dataset.busy=1;
-      add("shoes",{name,price,buy,photo:d.photo||""});
+      toast("Saving…");
+      add("shoes",{name,price,buy,photo:d.photo||""}).then(r=>{if(r)toast("Shoe saved ✔")});
       if(qty>0)add("stock",{date:today(),shoe:name,qty,buy});
-      toast("Shoe saved");
     }
     if(type==="edit"){
       const{k,id,...v}=d,r=S[k]?.find(x=>x.id===id);if(!r||!can("edit"))return;
