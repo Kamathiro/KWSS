@@ -163,7 +163,7 @@ const key=s=>String(s).trim().toLowerCase();
 const fmtDate=d=>new Date(d+"T00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short"});
 function toast(t){const e=$("#toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",2600)}
 
-let db,auth,tab="home",period="today",started=false,me=null,unsubs=[],sf="all",lf="all",lu="all",lv="act";
+let db,auth,tab="home",period="today",started=false,me=null,unsubs=[],sf="in",lf="all",lu="all",lv="act";
 const S={adj:[],sup:[],close:[],logs:[],sales:[],pay:[],stock:[],exp:[],users:[],shoes:[]},V={sales:[],pay:[],stock:[],exp:[]},pend={};
 const COL={sales:"sales",pay:"payments",stock:"stock",exp:"expenses",shoes:"shoes",close:"closings",adj:"adjustments",sup:"supplier"};
 
@@ -374,9 +374,9 @@ sell(){
   const stock=stockRows(),recent=newest(S.sales.filter(s=>s.date===today()));
   return `<h2>Record a sale</h2>
   <form class="card" data-form="sale" id="sf">
-   <label>Tap a shoe</label><div class="pickrow">${[...stock].sort((a,b)=>(a.left<=0)-(b.left<=0)||a.name.localeCompare(b.name)).map(r=>`<button type="button" class="pick ${r.left<=0?"gone":""}" data-act="pick" data-n="${esc(r.name)}">${r.photo?`<img src="${r.photo}" alt="">`:`<span class="e">👟</span>`}<b>${esc(r.name)}</b><small>${r.price?KSh(r.price):"no price"} · ${r.left>0?r.left+" left":"sold out"}</small></button>`).join("")}${can("stockEdit")?`<button type="button" class="pick" data-act="newshoe"><span class="e">➕</span><b>New shoe</b><small>not in list</small></button>`:""}</div>
+   <label>Tap a shoe</label><div class="pickrow">${stock.filter(r=>r.left>0).sort((a,b)=>a.name.localeCompare(b.name)).map(r=>`<button type="button" class="pick ${r.left<=0?"gone":""}" data-act="pick" data-n="${esc(r.name)}">${r.photo?`<img src="${r.photo}" alt="">`:`<span class="e">👟</span>`}<b>${esc(r.name)}</b><small>${r.price?KSh(r.price):"no price"} · ${r.left>0?r.left+" left":"sold out"}</small></button>`).join("")}${can("stockEdit")?`<button type="button" class="pick" data-act="newshoe"><span class="e">➕</span><b>New shoe</b><small>not in list</small></button>`:""}</div>
    <label>Shoe (or type to search)</label><input name="shoe" list="shoes" placeholder="e.g. Nike Air" required autocomplete="off">
-   <div id="sinfo" class="k" style="margin-top:6px"></div><datalist id="shoes">${stock.map(r=>`<option value="${esc(r.name)}">`).join("")}</datalist>
+   <div id="sinfo" class="k" style="margin-top:6px"></div><datalist id="shoes">${stock.filter(r=>r.left>0).map(r=>`<option value="${esc(r.name)}">`).join("")}</datalist>
    <div class="two"><div><label>Quantity</label><input name="qty" type="number" inputmode="numeric" min="1" value="1" required></div>
    ${can("profit")?`<div><label>Buying price</label><input name="buy" type="number" inputmode="numeric" min="0" placeholder="0"></div>`:`<input type="hidden" name="buy">`}</div>
    <label>Selling price (each)</label><input name="sell" type="number" inputmode="numeric" min="0" required>
@@ -420,7 +420,7 @@ stock(){
    ${r.photo?`<img class="ph" src="${r.photo}" alt="${esc(r.name)}">`:`<div class="ph">👟</div>`}
    <div class="sb"><b>${esc(r.name)}</b><div class="v" style="font-size:17px">${r.price?KSh(r.price):"No price yet"}</div>
    <small class="k">${r.left>0?`<b class="${r.left<=2?"out":"in"}">${r.left} left</b>`:"None left"} · sold ${r.out}</small>${buyers(r).slice(0,2).map(c=>`<div><span class="tag bad">Owes ${KSh(c.bal)} · ${esc(c.name)}</span></div>`).join("")}
-   ${can("stockEdit")?`<div style="display:flex;gap:6px;margin-top:8px"><button class="btn sm dark" data-act="restock" data-n="${esc(r.name)}">+ Stock</button><button class="btn sm" data-act="editshoe" data-n="${esc(r.name)}">Edit</button></div>`:""}</div></div>`;
+   ${can("stockEdit")?`<div style="display:flex;gap:6px;margin-top:8px"><button class="btn sm dark" data-act="restock" data-n="${esc(r.name)}">${r.left<=0?"↩ Restock":"+ Stock"}</button><button class="btn sm" data-act="editshoe" data-n="${esc(r.name)}">Edit</button></div>`:""}</div></div>`;
   return `<h2>Shoes &amp; stock</h2>
   <div class="grid"><div class="card st g"><div class="k">Pairs in shop</div><div class="v">${pairs}</div></div><div class="card st y"><div class="k">Pairs sold</div><div class="v">${sold}</div></div></div>
   ${can("stockEdit")?`<details class="card"><summary><b>➕ Add a new shoe</b></summary><form data-form="shoe">
@@ -429,7 +429,7 @@ stock(){
    <div class="two"><div><label>Selling price</label><input name="price" type="number" inputmode="numeric" min="1" required></div><div><label>Buying price</label><input name="buy" type="number" inputmode="numeric" min="0"></div></div>
    <label>Pairs in stock now</label><input name="qty" type="number" inputmode="numeric" min="0" value="1">
    <button class="btn" type="submit">Save shoe</button></form></details>`:""}
-  <div class="chips">${[["all","All"],["in","In stock"],["out","Sold out ("+outN+")"]].map(([k,l])=>`<button data-act="sf" data-v="${k}" class="${sf===k?"on":""}">${l}</button>`).join("")}</div>
+  <div class="chips">${[["in","In stock"],["out","Sold out ("+outN+")"]].map(([k,l])=>`<button data-act="sf" data-v="${k}" class="${sf===k?"on":""}">${l}</button>`).join("")}</div>
   ${rows.length?`<div class="shoes">${rows.map(card).join("")}</div>`:`<div class="card empty">${all.length?"No shoes in this list.":"No shoes yet. Add your first shoe above."}</div>`}
   ${recent.length&&can("stockEdit")?`<h3>Recently added stock</h3><div class="card">${recent.map(s=>`<div class="row"><span>${(p=>p?`<img src="${p}" alt="" style="width:34px;height:34px;border-radius:8px;object-fit:cover;vertical-align:middle;margin-right:8px">`:"")(all.find(r=>key(r.name)===key(s.shoe))?.photo)}${fmtDate(s.date)} · ${esc(s.shoe)} × ${s.qty}</span><span>${KSh(s.buy)}${X("stock",s.id)}</span></div>`).join("")}</div>`:""}`;
 },
