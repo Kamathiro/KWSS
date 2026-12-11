@@ -415,7 +415,7 @@ stock(){
    <button class="btn" type="submit">Save shoe</button></form></details>`:""}
   <div class="chips">${[["all","All"],["in","In stock"],["out","Sold out ("+outN+")"]].map(([k,l])=>`<button data-act="sf" data-v="${k}" class="${sf===k?"on":""}">${l}</button>`).join("")}</div>
   ${rows.length?`<div class="shoes">${rows.map(card).join("")}</div>`:`<div class="card empty">${all.length?"No shoes in this list.":"No shoes yet. Add your first shoe above."}</div>`}
-  ${recent.length&&can("stockEdit")?`<h3>Recently added stock</h3><div class="card">${recent.map(s=>`<div class="row"><span>${fmtDate(s.date)} · ${esc(s.shoe)} × ${s.qty}</span><span>${KSh(s.buy)}${X("stock",s.id)}</span></div>`).join("")}</div>`:""}`;
+  ${recent.length&&can("stockEdit")?`<h3>Recently added stock</h3><div class="card">${recent.map(s=>`<div class="row"><span>${(p=>p?`<img src="${p}" alt="" style="width:34px;height:34px;border-radius:8px;object-fit:cover;vertical-align:middle;margin-right:8px">`:"")(all.find(r=>key(r.name)===key(s.shoe))?.photo)}${fmtDate(s.date)} · ${esc(s.shoe)} × ${s.qty}</span><span>${KSh(s.buy)}${X("stock",s.id)}</span></div>`).join("")}</div>`:""}`;
 },
 exp(){
   const list=newest(S.exp).slice(0,30);
@@ -493,6 +493,7 @@ document.addEventListener("click",async e=>{
     sheet(`<h2>Add stock: ${esc(r.name)}</h2><p class="k">${r.left} left now</p><form data-form="stock"><input type="hidden" name="shoe" value="${esc(r.name)}">
      <label>Pairs bought</label><input name="qty" type="number" inputmode="numeric" min="1" required>
      <label>Buying price (each)</label><input name="buy" type="number" inputmode="numeric" min="0" value="${r.buy||""}" required>
+     <label>Photo of this stock (optional)</label><input type="file" name="photofile" accept="image/*"><img class="pv" ${r.photo?`src="${r.photo}"`:"hidden"} alt=""><input type="hidden" name="photo">
      <button class="btn" type="submit">Add stock</button></form>`)}
   else if(a==="editshoe"){const r=stockRows().find(r=>r.name===b.dataset.n);if(!r)return;
     sheet(`<h2>${esc(r.name)}</h2><form data-form="shoeedit"><input type="hidden" name="id" value="${esc(r.id)}"><input type="hidden" name="name" value="${esc(r.name)}"><input type="hidden" name="photo">
@@ -536,7 +537,7 @@ document.addEventListener("click",async e=>{
 document.addEventListener("change",e=>{
   if(e.target.id==="showpw")document.querySelector("[name=password]").type=e.target.checked?"text":"password";
   if(e.target.name==="photofile"&&e.target.files[0]){const f=e.target.closest("form"),pv=f.querySelector(".pv");
-    shrink(e.target.files[0]).then(u=>{f.photo.value=u;pv.src=u;pv.hidden=false}).catch(()=>toast("Could not read that photo"))}
+    f._ph=shrink(e.target.files[0]).then(u=>{f.photo.value=u;pv.src=u;pv.hidden=false}).catch(()=>toast("Could not read that photo"))}
   if(e.target.dataset.logu!==undefined){lu=e.target.value;render();return}
   if(e.target.dataset.role)logAct("Role changed","user",e.target.value+" for "+(e.target.closest(".row")?.querySelector("small")?.textContent||""));
   if(e.target.dataset.role)updateDoc(doc(db,"users",e.target.dataset.role),{role:e.target.value}).then(()=>toast("Role updated")).catch(()=>toast("Not allowed"))});
@@ -553,6 +554,7 @@ document.addEventListener("input",e=>{
 document.addEventListener("submit",async e=>{
   const f=e.target.closest("[data-form]");if(!f)return;
   e.preventDefault();
+  if(f._ph)await f._ph.catch(()=>{});
   const type=f.dataset.form,d=Object.fromEntries(new FormData(f));
   try{
     if(type==="login"){
@@ -644,7 +646,10 @@ document.addEventListener("submit",async e=>{
       if(!can("stockEdit"))return;
       if(!Number.isInteger(+d.qty)||+d.qty<1||!(+d.buy>=0))return toast("Check the quantity and buying price");
       if(f.dataset.busy)return;f.dataset.busy=1;
-      add("stock",{date:today(),shoe:d.shoe.trim(),qty:+d.qty,buy:+d.buy});document.querySelector(".sheet")?.remove();toast("Stock added")}
+      const nm=d.shoe.trim(),sh=stockRows().find(r=>key(r.name)===key(nm));
+      toast("Saving…");
+      if(d.photo){if(sh?.id)updateDoc(doc(db,"shoes",sh.id),{photo:d.photo}).catch(e=>toast("Photo not saved ("+e.code+")"));else add("shoes",{name:nm,price:sh?.price||0,buy:+d.buy,photo:d.photo})}
+      add("stock",{date:today(),shoe:nm,qty:+d.qty,buy:+d.buy}).then(r=>{if(r)toast("Stock saved ✔")});document.querySelector(".sheet")?.remove()}
     if(type==="exp"){
       if(!can("exp")||!(+d.amount>0))return;
       if(f.dataset.busy)return;f.dataset.busy=1;
